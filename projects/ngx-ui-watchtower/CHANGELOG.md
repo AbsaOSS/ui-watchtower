@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.1](https://github.com/AbsaOSS/ui-watchtower/compare/ngx-ui-watchtower-v0.5.0...ngx-ui-watchtower-v0.5.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* send a fragment's in-flight scenarios and last logs before its channel closes on destroy ([#56](https://github.com/AbsaOSS/ui-watchtower/issues/56)) ([acd3045](https://github.com/AbsaOSS/ui-watchtower/commit/acd30450a0c85bd6d53fb4023aa2e81f8e1c9748))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @absaoss-cps/ui-watchtower bumped from ^0.1.0 to ^0.1.1
+
 ## [0.5.0](https://github.com/AbsaOSS/ui-watchtower/compare/ngx-ui-watchtower-v0.4.0...ngx-ui-watchtower-v0.5.0) (2026-11-18)
 
 
