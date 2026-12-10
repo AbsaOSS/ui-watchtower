@@ -1,6 +1,6 @@
 {
   "name": "@absaoss-cps/ui-watchtower",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Framework-independent telemetry engine: application logs, scenario health telemetry and business/UX events, for any JavaScript or TypeScript application.",
   "repository": {
     "type": "git",
