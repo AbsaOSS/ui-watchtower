@@ -63,7 +63,10 @@ export interface UwtLogTelemetryOptions {
    * to it. Optional.
    */
   sink?: UwtTelemetrySink | null;
-  /** `false` makes every logger and query inert. Default `true`. */
+  /**
+   * `false` makes every logger and query inert, as does
+   * `config.enabled: false`. Default `true`.
+   */
   enabled?: boolean;
   /**
    * The page whose lifecycle flushes the log store: on `pagehide`, and when
@@ -134,7 +137,8 @@ export class UwtLogTelemetry {
     this.redact = uwtRedactConfigFor(options.redact, options.config.redact);
     this.logApi = options.logApi;
     this.sink = options.sink ?? null;
-    this.enabled = options.enabled !== false;
+    this.enabled =
+      options.enabled !== false && options.config.enabled !== false;
     this.report = options.report;
     // Page listeners: only while telemetry is on.
     this.stopListening = this.enabled

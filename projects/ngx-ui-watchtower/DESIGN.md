@@ -1376,6 +1376,7 @@ provideUwtTelemetry(
     eventNamespace: 'com.uwt'
   },
   withScenarios({
+    enabled: true, // false turns scenarios off; the destination keeps running
     defaultTimeoutMs: 30_000, // 0 disables the timeout
     emitLifecycleEvents: false, // one event per step — see §6, "The session event budget"
     maxSteps: 50,
@@ -1384,12 +1385,14 @@ provideUwtTelemetry(
     redact: true
   }),
   withLogging({
+    enabled: true, // false turns logging off
     minLevel: 'log',
     // levels: { checkout: 'log' }, — per-logger overrides, none by default
     mirrorErrorsToRum: false,
     redact: true
   }),
   withBIEvents({
+    enabled: true, // false turns BI events off
     dedupWindowMs: 400,
     dedupMaxKeys: 100,
     redact: true
@@ -1482,6 +1485,18 @@ switching at runtime (consent) is out of scope. `start()` returns a real
 `UwtScenario` in an internal inert state, because its private fields make the
 type nominal; each keeps its own id, since callers key maps and
 `parentScenarioId` by it.
+
+Each feature can also be turned off alone: `enabled: false` in
+`withScenarios`, `withBIEvents` or `withLogging` (the core's `scenarios`, `bi`
+and `logging`). That feature is inert as above, while the destination still
+starts: an app keeps RUM's own page views, web vitals, errors and HTTP timings
+without the library's scenarios, BI events and logs. The destination has no
+switch of its own here. What it collects by itself is its configuration (for
+RUM, `telemetries` and `disableAutoPageView`), so the same model fits any
+destination, and a destination that isn't wanted at all is
+`withTelemetryEnabled(false)`. Broadcast follows only the overall switch: a
+fragment with every feature off still opens its channel, and a shell's host
+records whatever fragments send, so fragments turn off the same features.
 
 ### AWS credentials
 

@@ -75,7 +75,7 @@ Configuration errors still throw, when the engine is created.
 | `identity`                                | Application, environment, version and optional `eventNamespace`, carried by every record           |
 | `destination`                             | A `UwtTelemetrySink`: where scenarios, BI events and mirrored errors go                            |
 | `logApi`                                  | A `UwtLogApiProvider`: where logs go, and are read back from                                       |
-| `scenarios`, `logging`, `bi`, `redaction` | Overrides of each concern's defaults                                                               |
+| `scenarios`, `logging`, `bi`, `redaction` | Overrides of each concern's defaults; `scenarios`, `logging`, `bi` also take `enabled: false`      |
 | `enabled`                                 | `false` makes everything inert: nothing is recorded, sent or logged                                |
 | `document`                                | The page whose lifecycle settles and flushes telemetry; the global one by default, `null` for none |
 | `report`                                  | Receives what telemetry skips or drops; nothing is reported without one                            |
@@ -105,6 +105,23 @@ opens no channel: `enabled` to the RUM sink, the broadcast classes and
 `uwtConnectBroadcastChannel()`. Off, a sink or log provider sends nothing
 even over a shared connection, but only the connection's own `enabled: false`
 keeps the channel itself from opening.
+
+To keep the destination running, for RUM its automatic page views, errors and
+HTTP timings, and turn off only what the engine adds, turn its features off
+one by one:
+
+```ts
+const telemetry = uwtCreateTelemetry({
+  ...options,
+  scenarios: { enabled: false },
+  bi: { enabled: false },
+  logging: { enabled: false }
+});
+```
+
+A feature that is off behaves as above; the destination still gets
+`setUserId()` and `flush()`. What a destination collects on its own is its
+own setting: for RUM, `telemetries` and `disableAutoPageView`.
 
 ## AWS CloudWatch RUM
 
