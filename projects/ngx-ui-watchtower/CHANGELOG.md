@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.6.0](https://github.com/AbsaOSS/ui-watchtower/compare/ngx-ui-watchtower-v0.5.1...ngx-ui-watchtower-v0.6.0) (2026-12-10)
+
+
+### Features
+
+* let each feature be turned off while the destination keeps running ([#59](https://github.com/AbsaOSS/ui-watchtower/issues/59)) ([7c2a815](https://github.com/AbsaOSS/ui-watchtower/commit/7c2a815534c41f9dd255f3124e963e243e90ef69))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @absaoss-cps/ui-watchtower bumped from ^0.1.1 to ^0.2.0
+
 ## [0.5.1](https://github.com/AbsaOSS/ui-watchtower/compare/ngx-ui-watchtower-v0.5.0...ngx-ui-watchtower-v0.5.1) (2026-12-09)
 
 
