@@ -42,7 +42,10 @@ export interface UwtBITelemetryOptions {
   redact: UwtRedactConfig;
   /** Where events go. */
   sink: UwtTelemetrySink;
-  /** `false` makes {@link UwtBITelemetry.track} do nothing. Default `true`. */
+  /**
+   * `false` makes {@link UwtBITelemetry.track} do nothing, as does
+   * `config.enabled: false`. Default `true`.
+   */
   enabled?: boolean;
   /** Receives what is handled silently; see {@link UwtReporter}. */
   report?: UwtReporter;
@@ -91,7 +94,8 @@ export class UwtBITelemetry {
     this.config = options.config;
     this.redact = uwtRedactConfigFor(options.redact, options.config.redact);
     this.sink = options.sink;
-    this.enabled = options.enabled !== false;
+    this.enabled =
+      options.enabled !== false && options.config.enabled !== false;
     this.report = options.report;
     this.eventTypes = uwtEventTypes(options.identity.eventNamespace);
   }

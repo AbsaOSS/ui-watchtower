@@ -7,7 +7,11 @@ import {
   UWT_TELEMETRY_ENABLED,
   UWT_TELEMETRY_EVENT_TYPE,
   UWT_TELEMETRY_IDENTITY,
-  UwtScenarioTelemetryService
+  UwtBITelemetryService,
+  UwtScenarioTelemetryService,
+  withBIEvents,
+  withLogging,
+  withScenarios
 } from '@absaoss-cps/ngx-ui-watchtower';
 import { uwtSessionElapsed } from '@absaoss-cps/ui-watchtower';
 import {
@@ -1818,6 +1822,38 @@ describe('UwtRumTelemetrySink', () => {
       const [disabled] = awsRumInstance.disable.mock.invocationCallOrder;
       expect(recorded).toBeLessThan(beaconed);
       expect(beaconed).toBeLessThan(disabled);
+    });
+  });
+
+  describe("with every one of the library's features off", () => {
+    it('should still start the client, which records nothing from them', async () => {
+      TestBed.resetTestingModule();
+      const loadBootstrap = jest.fn(async () => bootstrap());
+      TestBed.configureTestingModule({
+        providers: [
+          provideUwtTelemetry(
+            { application: 'test-app', environment: 'prod', version: '3.0.0' },
+            withScenarios({ enabled: false }),
+            withBIEvents({ enabled: false }),
+            withLogging({ enabled: false, mirrorErrorsToRum: true })
+          ),
+          provideUwtTelemetryRumSink(),
+          {
+            provide: UWT_RUM_CREDENTIALS_PROVIDER,
+            useValue: { load: loadBootstrap }
+          }
+        ]
+      });
+      await TestBed.inject(UwtRumTelemetrySink).init();
+
+      TestBed.inject(UwtScenarioTelemetryService)
+        .start({ name: 'checkout' })
+        .complete();
+      TestBed.inject(UwtBITelemetryService).track('export_clicked');
+
+      expect(loadBootstrap).toHaveBeenCalled();
+      expect(AwsRumCtor).toHaveBeenCalled();
+      expect(awsRumInstance.recordEvent).not.toHaveBeenCalled();
     });
   });
 });

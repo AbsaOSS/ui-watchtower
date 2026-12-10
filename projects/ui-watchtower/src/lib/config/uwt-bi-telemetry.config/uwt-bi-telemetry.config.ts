@@ -4,6 +4,13 @@
  * @group Interfaces
  */
 export interface UwtBITelemetryConfig {
+  /**
+   * `false` turns BI events off while the destination keeps running:
+   * `track()` sends nothing. On when absent. The engine's own
+   * `enabled: false` turns everything off, this included.
+   */
+  enabled?: boolean;
+
   /** Milliseconds within which an identical event is treated as a double-fire. */
   dedupWindowMs: number;
 

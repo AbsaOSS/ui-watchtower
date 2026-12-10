@@ -52,7 +52,10 @@ export interface UwtScenarioTelemetryOptions {
   redact: UwtRedactConfig;
   /** Where settled scenarios and their steps go. */
   sink: UwtTelemetrySink;
-  /** `false` makes every scenario inert. Default `true`. */
+  /**
+   * `false` makes every scenario inert, as does `config.enabled: false`.
+   * Default `true`.
+   */
   enabled?: boolean;
   /**
    * The page whose lifecycle settles and flushes scenarios: in-flight ones
@@ -113,7 +116,8 @@ export class UwtScenarioTelemetry {
     this.config = options.config;
     this.redact = uwtRedactConfigFor(options.redact, options.config.redact);
     this.sink = options.sink;
-    this.enabled = options.enabled !== false;
+    this.enabled =
+      options.enabled !== false && options.config.enabled !== false;
     this.runOutside = options.runOutside;
     this.report = options.report;
     // Page listeners: only while telemetry is on.
