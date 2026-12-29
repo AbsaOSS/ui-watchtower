@@ -1,4 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
+import { isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -8,6 +8,7 @@ import {
   DOCUMENT,
   ElementRef,
   inject,
+  PLATFORM_ID,
   signal,
   viewChild
 } from '@angular/core';
@@ -23,12 +24,15 @@ import { CpsIconComponent, CpsTooltipDirective } from 'cps-ui-kit';
 import { filter } from 'rxjs';
 import { UwtTelemetrySink } from '@absaoss-cps/ngx-ui-watchtower';
 import { UwtEventInspectorService } from '@absaoss-cps/ngx-ui-watchtower/event-inspector';
+import { LabActivity } from '../lab/lab-activity.service';
 import { LabLayout } from '../lab/lab-layout.service';
 import { LabRumCredentialsProvider } from '../lab/lab-rum-credentials.provider';
 import { LabReturnPage } from '../lab/lab-return-page';
-import { LAB_USER_NAMES } from '../lab/lab-users';
+import { LabRunBannerComponent } from '../lab/lab-run-banner.component';
+import { ANNA, LAB_USER_NAMES } from '../lab/lab-users';
 import { labTelemetriesLabel, LabWire } from '../lab/lab-wire.service';
 import {
+  EXPLORE_PAGES,
   LAB_OPTIONS,
   SHELL_GROUPS,
   SHELL_PAGES,
@@ -48,12 +52,21 @@ function inEffect(now?: string, next?: string): string {
     : `${now} → ${next} after reload`;
 }
 
+/**
+ * The area last used, for the server: it answers `/` with that area's start
+ * page, Explore for a first visit.
+ */
+const AREA_COOKIE = 'watchtower-lab.area';
+
+const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
+
 /** The lab's frame: a fixed header, the pages, and a fixed status bar. */
 @Component({
   selector: 'lab-root',
   imports: [
     CpsIconComponent,
     CpsTooltipDirective,
+    LabRunBannerComponent,
     NgTemplateOutlet,
     RouterLink,
     RouterLinkActive,
@@ -65,7 +78,7 @@ function inEffect(now?: string, next?: string): string {
   host: { '(document:keydown.escape)': 'closeNav()' },
   template: `
     <header class="lab-header">
-      <a class="lab-home" routerLink="/" queryParamsHandling="preserve">
+      <a class="lab-home" routerLink="/explore" queryParamsHandling="preserve">
         <img
           class="lab-logo"
           src="assets/logo/logo-mark.svg"
@@ -74,16 +87,19 @@ function inEffect(now?: string, next?: string): string {
           height="32" />
         <strong class="lab-title">Watchtower Lab</strong>
       </a>
-      <!-- Inline when there's room; otherwise behind Run settings. -->
-      <div class="lab-chips">
-        <ng-container [ngTemplateOutlet]="chips" />
-      </div>
-      <details #runSettings class="lab-run-settings">
-        <summary>Run settings</summary>
-        <div class="lab-run-settings__panel">
+      <!-- Inline when there's room; otherwise behind Run settings. Explore
+        has none: a banner says when the run isn't the lab's default. -->
+      @if (area() === 'workbench') {
+        <div class="lab-chips">
           <ng-container [ngTemplateOutlet]="chips" />
         </div>
-      </details>
+        <details #runSettings class="lab-run-settings">
+          <summary>Run settings</summary>
+          <div class="lab-run-settings__panel">
+            <ng-container [ngTemplateOutlet]="chips" />
+          </div>
+        </details>
+      }
       <span class="lab-spacer"></span>
       <span
         class="lab-user"
@@ -178,7 +194,37 @@ function inEffect(now?: string, next?: string): string {
               id="lab-nav-pages"
               class="lab-nav__pages"
               [class.lab-nav__pages--open]="navOpen()">
-              @for (group of groups; track group.name) {
+              <div class="lab-area" role="group" aria-label="Lab area">
+                <a
+                  class="lab-area__option"
+                  [class.lab-area__option--current]="area() === 'explore'"
+                  [attr.aria-current]="area() === 'explore' ? 'true' : null"
+                  [routerLink]="switchTo().explore"
+                  queryParamsHandling="preserve"
+                  >Explore</a
+                >
+                <a
+                  class="lab-area__option"
+                  [class.lab-area__option--current]="area() === 'workbench'"
+                  [attr.aria-current]="area() === 'workbench' ? 'true' : null"
+                  [routerLink]="switchTo().workbench"
+                  queryParamsHandling="preserve"
+                  >Workbench</a
+                >
+              </div>
+              <p class="lab-area__about">{{ areaAbout() }}</p>
+              @if (area() === 'explore') {
+                <p class="lab-demo-user">
+                  Demo user: {{ demoUser() }}
+                  <button
+                    type="button"
+                    class="lab-demo-user__button"
+                    (click)="toggleDemoUser()">
+                    {{ identity().userId ? 'Sign out' : 'Sign in as Anna' }}
+                  </button>
+                </p>
+              }
+              @for (group of groups(); track group.name) {
                 <p class="lab-nav__group" [id]="'lab-nav-' + group.name">
                   {{ group.name }}
                 </p>
@@ -189,6 +235,7 @@ function inEffect(now?: string, next?: string): string {
                         [routerLink]="page.path"
                         queryParamsHandling="preserve"
                         routerLinkActive="active"
+                        [routerLinkActiveOptions]="{ exact: true }"
                         ariaCurrentWhenActive="page"
                         >{{ page.label }}</a
                       >
@@ -206,32 +253,37 @@ function inEffect(now?: string, next?: string): string {
         <div
           [class.lab-main]="!inSettings()"
           [attr.role]="inSettings() ? null : 'main'">
+          @if (area() === 'explore') {
+            <lab-run-banner />
+          }
           <router-outlet />
         </div>
       </div>
     </div>
 
-    <footer class="lab-status">
-      <span
-        title="Everything the mock dataplane received. RUM's own events — page views, timings, its session start — arrive while the page is idle, too."
-        >RUM events: {{ wire.rum().length }}</span
-      >
-      <span title="The library's own events among them"
-        >from the library: {{ wire.libraryEvents() }}</span
-      >
-      <span>batches: {{ wire.batches() }}</span>
-      <span>logs: {{ wire.logs().length }}</span>
-      <span
-        class="lab-status__id"
-        [title]="'session: ' + (identity().sessionId ?? '—')"
-        >session: {{ identity().sessionId ?? '—' }}</span
-      >
-      <span
-        class="lab-status__id"
-        [title]="'user: ' + (identity().userId ?? '—')"
-        >user: {{ identity().userId ?? '—' }}</span
-      >
-    </footer>
+    @if (area() === 'workbench') {
+      <footer class="lab-status">
+        <span
+          title="Everything the mock dataplane received. RUM's own events — page views, timings, its session start — arrive while the page is idle, too."
+          >RUM events: {{ wire.rum().length }}</span
+        >
+        <span title="The library's own events among them"
+          >from the library: {{ wire.libraryEvents() }}</span
+        >
+        <span>batches: {{ wire.batches() }}</span>
+        <span>logs: {{ wire.logs().length }}</span>
+        <span
+          class="lab-status__id"
+          [title]="'session: ' + (identity().sessionId ?? '—')"
+          >session: {{ identity().sessionId ?? '—' }}</span
+        >
+        <span
+          class="lab-status__id"
+          [title]="'user: ' + (identity().userId ?? '—')"
+          >user: {{ identity().userId ?? '—' }}</span
+        >
+      </footer>
+    }
   `
 })
 export class ShellComponent {
@@ -243,10 +295,16 @@ export class ShellComponent {
     {}
   );
 
-  protected readonly groups = SHELL_GROUPS.map((name) => ({
+  private readonly workbenchGroups = SHELL_GROUPS.map((name) => ({
     name,
     pages: SHELL_PAGES.filter((page) => page.group === name)
   }));
+
+  private readonly exploreGroups = [{ name: 'Topics', pages: EXPLORE_PAGES }];
+
+  protected readonly groups = computed(() =>
+    this.area() === 'explore' ? this.exploreGroups : this.workbenchGroups
+  );
 
   /** Who is signed in: their name, when the lab knows it, and their id. */
   protected readonly userTitle = computed(() => {
@@ -268,9 +326,38 @@ export class ShellComponent {
   );
 
   /** The lab page shown, if one is: none in Settings. */
-  private readonly page = computed(() =>
-    SHELL_PAGES.find((page) => page.path === this.path().split('/')[0])
+  private readonly page = computed(
+    () =>
+      PAGES.find((page) => page.path === this.path()) ??
+      SHELL_PAGES.find((page) => page.path === this.path().split('/')[0])
   );
+
+  /** Explore, or the Workbench — Settings included: from the address. */
+  protected readonly area = computed(() =>
+    /^explore(\/|$)/.test(this.path()) ? 'explore' : 'workbench'
+  );
+
+  /**
+   * Where the area switch leads: the other area's page on the same subject,
+   * and the area's own start page from within it.
+   */
+  protected readonly switchTo = computed(() => {
+    const counterpart = `/${this.page()?.counterpart ?? 'explore'}`;
+    return this.area() === 'explore'
+      ? { explore: '/explore', workbench: counterpart }
+      : { explore: counterpart, workbench: '/' };
+  });
+
+  protected readonly areaAbout = computed(() =>
+    this.area() === 'explore'
+      ? 'What telemetry records, in plain words.'
+      : "Every control, by the library's API."
+  );
+
+  protected readonly demoUser = computed(() => {
+    const id = this.identity().userId;
+    return id ? (LAB_USER_NAMES[id] ?? id) : 'signed out';
+  });
 
   protected readonly current = computed(() => this.page()?.label ?? '');
 
@@ -306,9 +393,12 @@ export class ShellComponent {
 
   private readonly router = inject(Router);
   private readonly returnPage = inject(LabReturnPage);
+  private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   constructor() {
     inject(LabLayout);
+    // From the start, so Explore shows what pages sent before it opened.
+    inject(LabActivity);
     this.router.events
       .pipe(
         filter((event) => event instanceof NavigationEnd),
@@ -323,6 +413,9 @@ export class ShellComponent {
         }
         // Its chips lead into Settings: it folds away once one is followed.
         this.runSettings()?.nativeElement.removeAttribute('open');
+        if (this.browser) {
+          this.document.cookie = `${AREA_COOKIE}=${this.area()}; path=/; max-age=31536000; samesite=lax`;
+        }
       });
 
     const destroyRef = inject(DestroyRef);
@@ -348,8 +441,18 @@ export class ShellComponent {
     const path = this.inSettings()
       ? this.returnPage.page().path
       : SHELL_SETTINGS.path;
-    await this.router.navigate(['/', path], {
+    // An Explore page's path has more than one segment.
+    await this.router.navigate(['/', ...path.split('/')], {
       queryParamsHandling: 'preserve'
+    });
+  }
+
+  /** Explore's demo user: Anna, or nobody. */
+  protected toggleDemoUser(): void {
+    this.sink.setUserId(this.identity().userId ? undefined : ANNA);
+    this.identity.set({
+      sessionId: this.sink.getSessionId(),
+      userId: this.sink.getUserId()
     });
   }
 

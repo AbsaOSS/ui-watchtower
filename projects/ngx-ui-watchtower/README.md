@@ -10,7 +10,7 @@
 
 Telemetry for Angular apps, in three parts:
 
-- **Scenarios** — did a user journey succeed, and how long did it take?
+- **Scenarios** — did a user's task succeed, and how long did it take?
 - **BI events** — which features are used?
 - **Logs** — what exactly happened?
 
@@ -229,7 +229,7 @@ and re-exported here: augmenting this package, as above, covers both.
 
 ## Scenarios
 
-A scenario measures one user journey.
+A scenario measures one task a user does.
 
 ```ts
 class CustomersComponent {
@@ -296,7 +296,7 @@ class CheckoutService {
     try {
       await this.api.pay();
     } catch (error) {
-      // correlationId ties this line to the scenario's journey
+      // correlationId ties this line to the scenario
       this.logger.error('Payment failed', {
         error,
         correlationId: scenario.id
@@ -307,7 +307,7 @@ class CheckoutService {
 ```
 
 Read log lines back through your backend, for example everything written
-during one journey:
+during one scenario:
 
 ```ts
 class SupportService {

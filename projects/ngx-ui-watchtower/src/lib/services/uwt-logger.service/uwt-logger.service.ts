@@ -80,12 +80,12 @@ export class UwtLoggerService implements OnDestroy {
 
   /**
    * Reads records back from the application's log backend. Useful for
-   * pulling one journey together — every line written during a scenario
+   * pulling one scenario together — every line written during a scenario
    * shares its id as the correlation id:
    *
    * @example
    * ```typescript
-   * class JourneyService {
+   * class DiagnosticsService {
    *   private readonly loggerService = inject(UwtLoggerService);
    *
    *   linesOf(scenario: UwtScenario): Promise<UwtLogRecord[]> {

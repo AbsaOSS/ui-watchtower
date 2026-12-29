@@ -177,18 +177,26 @@ export type { FrameLocator, Locator, Page };
 
 /**
  * Opens a lab page by its address, e.g. `'bi?telemetry=off'`, with `config` as
- * its `?config=` overlay, and waits until it has hydrated: the server's page
+ * its settings overlay, and waits until it has hydrated: the server's page
  * shows before it answers clicks.
  */
 export async function openLab(
   page: Page,
   address: string,
-  config?: object
+  config: Record<string, object> = {}
 ): Promise<void> {
-  const overlay = config
-    ? `${address.includes('?') ? '&' : '?'}config=${encodeURIComponent(JSON.stringify(config))}`
-    : '';
-  await page.goto(`/${address}${overlay}`);
+  // One `section.setting` parameter each. A value in JSON reads back as itself,
+  // text included, so tests needn't know which text the lab writes plain.
+  const overlay = new URLSearchParams(
+    Object.entries(config).flatMap(([section, settings]) =>
+      Object.entries(settings).map(([key, value]) => [
+        `${section}.${key}`,
+        JSON.stringify(value)
+      ])
+    )
+  ).toString();
+  const query = overlay ? `${address.includes('?') ? '&' : '?'}${overlay}` : '';
+  await page.goto(`/${address}${query}`);
   await expect(page.locator('html[data-lab-ready]')).toHaveCount(1);
   await expect(page.getByRole('main').locator('h1').first()).toBeVisible();
 }

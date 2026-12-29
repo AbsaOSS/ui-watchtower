@@ -1,0 +1,210 @@
+import { expect, named, openLab, press, test } from './lab';
+import type { Page } from './lab';
+
+/** Explore's "What was sent" cards, newest first. */
+const cards = (page: Page) => page.locator('.lab-sent__card');
+
+test('a first visit starts in Explore; once the Workbench is used, it starts there', async ({
+  page
+}) => {
+  await page.goto('/?destination=noop');
+  await expect(page).toHaveURL(/\/explore\?destination=noop$/);
+  await expect(page.getByRole('main').locator('h1')).toHaveText('Start here');
+
+  await openLab(page, 'bi');
+  await page.goto('/?destination=noop');
+  await expect(page).toHaveURL(/\/scenarios\?destination=noop$/);
+});
+
+test('the area switch leads to the same subject in the other area, without a reload, keeping what was sent', async ({
+  page
+}) => {
+  await openLab(page, 'explore/feature-health?destination=noop');
+  await press(page, 'Customer gives up');
+  await expect(cards(page).first()).toContainText('checkout');
+  await page.evaluate(() => ((window as { labMark?: number }).labMark = 1));
+
+  const area = page.getByRole('group', { name: 'Lab area' });
+  await area.getByRole('link', { name: 'Workbench' }).click();
+  await expect(page).toHaveURL(/\/scenarios\?destination=noop$/);
+  await expect(page.locator('.lab-chips, .lab-run-settings')).not.toHaveCount(
+    0
+  );
+  await area.getByRole('link', { name: 'Explore' }).click();
+  await expect(page).toHaveURL(/\/explore\/feature-health\?destination=noop$/);
+  await expect(cards(page).first()).toContainText('abandoned');
+  expect(
+    await page.evaluate(() => (window as { labMark?: number }).labMark)
+  ).toBe(1);
+  await expect(area.getByRole('link', { name: 'Explore' })).toHaveAttribute(
+    'aria-current',
+    'true'
+  );
+});
+
+test('the nav marks only the open page, not Start here above it', async ({
+  page
+}) => {
+  await openLab(page, 'explore/feature-health');
+  await expect(page.locator('.lab-nav li a[aria-current="page"]')).toHaveText([
+    'Feature health'
+  ]);
+});
+
+test('Feature health: each ending shows as a card, followed until RUM has it', async ({
+  page,
+  backend
+}) => {
+  await openLab(page, 'explore/feature-health');
+  await press(page, 'Customer pays');
+  const paid = cards(page).first();
+  await expect(paid).toContainText('✓ success', { timeout: 5000 });
+  await expect(paid).toContainText('steps: review-cart');
+  await expect(paid).toContainText('✓ Received by RUM', { timeout: 15_000 });
+
+  await press(page, 'Payment fails');
+  await expect(cards(page).first()).toContainText('✗ failure');
+  await expect(cards(page).first()).toContainText(
+    'The payment service is unavailable'
+  );
+
+  await press(page, 'Search three times');
+  await expect(cards(page).filter({ hasText: 'search' })).toHaveCount(3, {
+    timeout: 5000
+  });
+  const statuses = (
+    await backend.rumUntil((e) => named(e, 'search').length === 3)
+  )
+    .filter((e) => e.details.scenarioName === 'search')
+    .map((e) => e.details.status)
+    .sort();
+  expect(statuses).toEqual(['abandoned', 'abandoned', 'success']);
+});
+
+test('Feature use: a double-click is counted once, or twice with the setting off', async ({
+  page,
+  backend
+}) => {
+  await openLab(page, 'explore/feature-use');
+  await press(page, 'Double-click it');
+  await expect(cards(page)).toHaveCount(1);
+  await expect(cards(page).first()).toContainText('✓ Received by RUM', {
+    timeout: 15_000
+  });
+
+  await page
+    .locator('cps-switch', { hasText: 'Count a repeat within 400 ms once' })
+    .locator('label.cps-switch')
+    .click();
+  await press(page, 'Apply and reload');
+  await expect(page).toHaveURL(/[?&]bi\.dedupWindowMs=0$/);
+  await expect(page.locator('html[data-lab-ready]')).toHaveCount(1);
+  await expect(page.locator('.lab-run-banner')).toContainText(
+    '1 library setting changed'
+  );
+  await backend.reset();
+  await press(page, 'Double-click it');
+  await expect(cards(page)).toHaveCount(2);
+  await backend.rumUntil((e) => named(e, 'theme_changed').length === 2);
+});
+
+test('Personal data: the email and card number never reach RUM', async ({
+  page,
+  backend
+}) => {
+  await openLab(page, 'explore/personal-data');
+  await press(page, 'Save the profile');
+  const saved = cards(page).filter({ hasText: 'profile_saved' });
+  await expect(saved).toHaveCount(1);
+  await expect(saved).not.toContainText('anna.smith@example.com');
+  await expect(saved).not.toContainText('4111 1111 1111 1111');
+  await expect(saved).not.toContainText('hunter2');
+
+  const [event] = named(
+    await backend.rumUntil((e) => named(e, 'profile_saved').length > 0),
+    'profile_saved'
+  );
+  const wire = JSON.stringify(event.details);
+  expect(wire).not.toContain('anna.smith@example.com');
+  expect(wire).not.toContain('4111 1111 1111 1111');
+  expect(wire).not.toContain('hunter2');
+  await expect(page.locator('.lab-scrubbed')).not.toContainText(
+    'anna.smith@example.com'
+  );
+});
+
+test('Logs and errors: an error is logged, and its copy sent to RUM', async ({
+  page,
+  backend
+}) => {
+  await openLab(page, 'explore/logs');
+  await press(page, 'Something broke');
+  await expect(
+    cards(page).filter({ hasText: 'Saving the order failed' })
+  ).toHaveCount(1);
+  await expect(
+    cards(page).filter({ hasText: "RUM's copy of an error log" })
+  ).toHaveCount(1);
+  await expect
+    .poll(async () => (await backend.logs()).map((r) => r.message))
+    .toContain('Saving the order failed');
+});
+
+test('When RUM fails: the app carries on, and the banner leads back to the defaults', async ({
+  page,
+  backend
+}) => {
+  await openLab(page, 'explore/when-rum-fails');
+  await press(page, 'RUM is switched off');
+  await expect(page.locator('html[data-lab-ready]')).toHaveCount(1);
+  await expect(page.getByRole('main')).toContainText(
+    'This load: RUM is switched off',
+    { timeout: 15_000 }
+  );
+  await expect(page.locator('.lab-run-banner')).toContainText(
+    'RUM broker: null'
+  );
+
+  await press(page, 'Check out');
+  await expect(cards(page).first()).toContainText(
+    'Handed to RUM, which is off for this page'
+  );
+
+  await press(page, 'Reset to defaults');
+  await expect(page.locator('html[data-lab-ready]')).toHaveCount(1);
+  await expect(page.locator('.lab-run-banner')).toHaveCount(0);
+  expect((await backend.state()).brokerMode).toBe('ok');
+});
+
+test('a run off the defaults says so in Explore', async ({ page }) => {
+  await openLab(page, 'explore/feature-use?destination=noop');
+  await expect(page.locator('.lab-run-banner')).toContainText(
+    'destination: noop'
+  );
+  await press(page, 'Change the theme');
+  await expect(cards(page).first()).toContainText(
+    'Handed to the noop destination, which sends nothing'
+  );
+});
+
+test('Apps inside apps: the embedded app’s events are marked as its own', async ({
+  page
+}) => {
+  await openLab(page, 'explore/apps-inside-apps');
+  const fragment = page.frameLocator('iframe.lab-fragment');
+  await expect(fragment.locator('h1')).toHaveText('Embedded application');
+  await press(fragment, 'Track a BI event');
+  await expect(cards(page).first()).toContainText(
+    '↪ from Embedded application',
+    { timeout: 10_000 }
+  );
+});
+
+test('the demo user signs in, and what is sent says who', async ({ page }) => {
+  await openLab(page, 'explore/feature-use');
+  const nav = page.locator('.lab-nav');
+  await nav.getByRole('button', { name: 'Sign in as Anna' }).click();
+  await expect(nav).toContainText('Demo user: Anna');
+  await press(page, 'Change the theme');
+  await expect(cards(page).first()).toContainText('user: Anna');
+});

@@ -161,7 +161,7 @@ function sectionOf(url: string): string {
           <cps-autocomplete
             class="lab-settings__search"
             ariaLabel="Find a setting"
-            placeholder="Find a setting  /"
+            placeholder="Find a setting (press /)"
             prefixIcon="search"
             [options]="searchable"
             [returnObject]="true"

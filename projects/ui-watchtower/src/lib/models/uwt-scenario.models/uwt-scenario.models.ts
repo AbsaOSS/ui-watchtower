@@ -77,7 +77,7 @@ export type UwtStepName = UwtRegistered<UwtScenarioSteps>;
 /**
  * Lifecycle state of a scenario.
  *
- * - `success` — the journey reached its goal.
+ * - `success` — the task reached its goal.
  * - `failure` — a defect. Investigate.
  * - `abandoned` — the user navigated away or the page went away.
  *   `metadata.abandonedBy` (`'caller'` or `'page-hidden'`) says which.
@@ -182,7 +182,7 @@ export interface UwtScenarioAggregate {
 }
 
 /**
- * Fields fixed at {@link UwtScenario.start} that identify the journey and
+ * Fields fixed at {@link UwtScenario.start} that identify the scenario and
  * its place in a larger one, carried through onto the emitted
  * {@link UwtScenarioRecord}.
  *
@@ -196,7 +196,7 @@ export interface UwtScenarioIdentityDetail {
   operation?: string;
 
   /**
-   * Route the journey started from, as a **template** — `/customers/:id`,
+   * Route the scenario started from, as a **template** — `/customers/:id`,
    * never a resolved `/customers/john@example.com`. Captured at `start()`,
    * so it reflects where the user began, not where a later navigation left
    * them. A resolved URL still has its query string stripped, but that's a
@@ -206,7 +206,7 @@ export interface UwtScenarioIdentityDetail {
   route?: string;
 
   /**
-   * Identifier of an enclosing scenario, for nested journeys. Enables
+   * Identifier of an enclosing scenario, for nested scenarios. Enables
    * parent/child reconstruction in CloudWatch.
    */
   parentScenarioId?: string;
@@ -232,7 +232,7 @@ export interface UwtScenarioOptions extends UwtScenarioIdentityDetail {
 
   /**
    * Backdates the scenario start, in **epoch milliseconds** (`Date.now()`) —
-   * useful when the journey begins before the code measuring it runs, e.g.
+   * useful when the task begins before the code measuring it runs, e.g.
    * at a click rather than in the async handler it reaches. Clamped to the
    * page's lifetime; an out-of-range value is ignored.
    */

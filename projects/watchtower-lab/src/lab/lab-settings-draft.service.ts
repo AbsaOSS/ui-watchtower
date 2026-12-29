@@ -103,7 +103,7 @@ const FIELDS = new Map(
 /** How the lab starts with no options in the address. */
 const START_DEFAULTS = startOf(labOptions(''));
 
-/** Each overlay section's settings with no `?config=`: the lab's own, over the library's defaults. */
+/** Each overlay section's settings with no overlay: the lab's own, over the library's defaults. */
 const OVERLAY_DEFAULTS: Record<string, Record<string, unknown>> = {
   identity: {
     eventNamespace: UWT_DEFAULT_TELEMETRY_CONFIG.eventNamespace,
@@ -130,7 +130,7 @@ const OVERLAY_DEFAULTS: Record<string, Record<string, unknown>> = {
 
 /**
  * What Settings will apply, edited in any of its sections: how the lab
- * starts, the library's settings as a `?config=` overlay, and the mock
+ * starts, the library's settings as an overlay, and the mock
  * broker's answer. They apply together, with a reload. Provided by the
  * Settings area, so it lasts while the sections change, and goes with it.
  */

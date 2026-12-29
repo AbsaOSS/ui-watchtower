@@ -21,12 +21,17 @@ const angularApp = new AngularNodeAppEngine();
 app.use(labBackend);
 app.use(labFragments);
 // The app's own catch-all redirect drops the query, and with it the startup
-// options (`?destination=`, `?config=`, …): the start page keeps them.
+// options (`?destination=`, `?logging.minLevel=`, …): the start page keeps them. It is
+// the start of the area last used, as the shell's cookie says: Explore, for a
+// first visit, or the Workbench.
 app.get('/', (req, res) => {
   const query = req.originalUrl.indexOf('?');
+  const workbench = /(?:^|;\s*)watchtower-lab\.area=workbench(?:;|$)/.test(
+    req.headers.cookie ?? ''
+  );
   res.redirect(
     302,
-    `/scenarios${query < 0 ? '' : req.originalUrl.slice(query)}`
+    `/${workbench ? 'scenarios' : 'explore'}${query < 0 ? '' : req.originalUrl.slice(query)}`
   );
 });
 app.use(

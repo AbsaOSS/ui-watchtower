@@ -7,7 +7,7 @@
 
 Telemetry for frontend applications, in three parts:
 
-- **Scenarios** — did a user journey or a workflow succeed, and how long did
+- **Scenarios** — did a user's task or a workflow succeed, and how long did
   it take?
 - **BI events** — which features are used?
 - **Logs** — what exactly happened?
@@ -71,24 +71,24 @@ application does. Tests and the typecheck read the core's source.
 
 ## Scripts
 
-| Script                  | What it does                                                     |
-| ----------------------- | ---------------------------------------------------------------- |
-| `npm run build`         | Builds both packages (production), the core first                |
-| `npm run watch`         | Builds the core, then rebuilds the Angular package on change     |
-| `npm run test`          | Runs the unit tests of both packages (Jest)                      |
-| `npm run test:core`     | Runs the core's unit tests only: plain Jest, no Angular          |
-| `npm run test:coverage` | Runs the unit tests with coverage, as CI does; fails below 90%   |
-| `npm run typecheck`     | Builds the core, then type-checks every tsconfig and type test   |
-| `npm run api:check`     | Builds both packages, then compares their public APIs            |
-| `npm run api:update`    | Builds both packages, then rewrites their snapshots              |
-| `npm run smoke`         | Installs the built packages, packed, into throwaway consumers    |
-| `npm run lab`           | Starts the Watchtower Lab on http://localhost:4280               |
-| `npm run lab:build`     | Builds the lab's fragment and shell                              |
-| `npm run e2e`           | Builds the lab and runs the Playwright suite                     |
-| `npm run e2e:ui`        | Builds the lab, and opens the suite in Playwright's UI           |
-| `npm run lint`          | ESLint, no warnings allowed                                      |
-| `npm run format`        | Formats with Prettier                                            |
-| `npm run format:check`  | Checks formatting without writing                                |
+| Script                  | What it does                                                   |
+| ----------------------- | -------------------------------------------------------------- |
+| `npm run build`         | Builds both packages (production), the core first              |
+| `npm run watch`         | Builds the core, then rebuilds the Angular package on change   |
+| `npm run test`          | Runs the unit tests of both packages (Jest)                    |
+| `npm run test:core`     | Runs the core's unit tests only: plain Jest, no Angular        |
+| `npm run test:coverage` | Runs the unit tests with coverage, as CI does; fails below 90% |
+| `npm run typecheck`     | Builds the core, then type-checks every tsconfig and type test |
+| `npm run api:check`     | Builds both packages, then compares their public APIs          |
+| `npm run api:update`    | Builds both packages, then rewrites their snapshots            |
+| `npm run smoke`         | Installs the built packages, packed, into throwaway consumers  |
+| `npm run lab`           | Starts the Watchtower Lab on http://localhost:4280             |
+| `npm run lab:build`     | Builds the lab's fragment and shell                            |
+| `npm run e2e`           | Builds the lab and runs the Playwright suite                   |
+| `npm run e2e:ui`        | Builds the lab, and opens the suite in Playwright's UI         |
+| `npm run lint`          | ESLint, no warnings allowed                                    |
+| `npm run format`        | Formats with Prettier                                          |
+| `npm run format:check`  | Checks formatting without writing                              |
 
 Four checks guard what consumers depend on:
 
@@ -123,7 +123,26 @@ rendered on the server, then hydrated. Its server (`server/server.ts`, which
 the library talks to: the real `aws-rum-web` runs against a mock RUM broker
 and dataplane, fully offline, and logs go to a mock log backend.
 
-One page per concern, in three groups. **Library**: **Scenarios**, **BI
+It has two areas over the same run, switched at the top of the nav: each
+leads to the other's page on the same subject, without a reload, so the
+session, the settings and what was sent carry over. `/` opens the area used
+last, and **Explore** on a first visit.
+
+**Explore** is for people who want to see what telemetry records: app
+developers, product owners, analysts, testers and new contributors. Its
+**Start here** page shows how an event travels, then one page per question:
+**Feature health** (scenarios), **Feature use** (BI events), **Logs and errors**,
+**Personal data** (redaction), **When RUM fails** (the mock broker's answers)
+and **Apps inside apps** (the embedded app, in an iframe). Each has a few
+examples in plain words, **What was sent**, as readable cards followed until
+the mock backend has them, with their raw JSON a click away, and the code an
+app writes for the same. Some also **Try a setting**: one switch, applied with
+a reload, as Settings applies its changes. Explore has no run chips: a banner
+says when the run isn't the lab's default, with **Reset to defaults**. The
+nav's **Demo user** signs Anna in and out.
+
+The **Workbench** has every control, one page per concern, in three groups.
+**Library**: **Scenarios**, **BI
 events**, **Logging**, **Identity**, **Privacy** and **Lifecycle**, each with
 a **Results** column beside its buttons — the page's own readout, and what
 it sent, ticked once the mock backend has it. **Embedded apps**: **Iframe**
@@ -136,10 +155,12 @@ bar) and **On the wire**: what the mock backend actually received.
 
 **Settings**, opened from the header's gear, and closed by it again, sets
 up the run every page shares. It takes the whole page, the lab's nav giving way to its own: a page
-per section, listed beside it by area, each saying how it applies. Closing
-it (✕, or the gear) goes back to the page it was opened from, even after the
-reload that applies its changes. Leaving it, however, the logo and Back too,
-asks first when changes not applied would be lost.
+per section, listed beside it by area, each saying where its settings are
+kept and when they apply: in the URL, on the lab's server for every tab, or,
+for the debug flags, in this browser's localStorage, where the library reads
+them. Closing it (✕, or the gear) goes back to the page it was opened from,
+even after the reload that applies its changes. Leaving it, however, the logo
+and Back too, asks first when changes not applied would be lost.
 **Library**: App identity, Delivery, Scenarios, BI events, Logging, Privacy &
 redaction and Event Inspector. **Mock backend**: RUM broker and App monitor.
 **Diagnostics**: Debug flags, which apply at once. **Advanced**: Configuration
@@ -150,19 +171,21 @@ documentation (and aws-rum-web's, for the app monitor), and where it stands:
 **Not applied**, with Undo, or **Modified** from the lab's default, with the
 default and a Reset that waits to be applied too (a debug flag resets at
 once); the list counts each section's modified settings. The **Overview**
-lists both, to undo or reset each, or to reset all of them at once.
-**Find a setting**, or `/`, finds one by its name, its name in the JSON or
-what it does, and shows it in its section. On a narrow screen the sections
-fold into a picker.
+lists both, to undo or reset each, or to reset all of them at once; the
+modified ones by where they are kept, so it's plain what a link carries.
+**Find a setting** finds one by its name, its name in the JSON or what it
+does, and shows it in its section; pressing `/` outside a field jumps to it.
+On a narrow screen the sections fold into a picker.
 
-The header's logo and name lead back to the start page, **Scenarios**.
-The header's chips show how this load runs, each a link to its setting;
+The header's logo and name lead to the home page, Explore's **Start here**,
+from either area. In the Workbench, the header's chips show how this
+load runs, each a link to its setting;
 where the broker is set differently for the next one, its chip says so:
 `broker: ok → null after reload`. On a narrow screen, or beside a docked
 pane, the chips fold behind **Run settings**, and the page list behind
 **Pages**.
 The header's **Signed in** or **Signed out** only shows the state:
-**Identity** and the fragments both sign in and out.
+**Identity**, Explore's demo user and the fragments sign in and out.
 
 Options, read once at startup like an app's configuration, and kept in the
 address from the start page and through the page links, so a reload keeps
@@ -176,15 +199,16 @@ them too:
 | `?channel=shared`       | The shell on the default broadcast channel, shared by every tab: their hosts elect one leader |
 | `?inspector=off`        | The Event Inspector disabled                                                                  |
 | `?inspector=noshortcut` | The Event Inspector without its shortcut                                                      |
-| `?config=<JSON>`        | Library settings laid over the lab's own                                                      |
+| `?<section>.<setting>=` | A library setting laid over the lab's own, e.g. `?logging.minLevel=warn`                      |
 
-`?config=` takes `identity` (`eventNamespace`), `scenarios`, `logging`, `bi`,
-`redaction` and `inspector`, each as its `with…` function or
-`provideUwtEventInspector` takes it, in JSON: a pattern is a `RegExp` source,
-and the one value transform is `mask-order-ids`. One more, `lab`, is the
-lab's own: `{ "logBatching": true }` makes its log provider batch, and send
-when the library flushes it. For example
-`?config={"scenarios":{"emitLifecycleEvents":true}}`. **Settings** edits it,
+The sections are `identity` (`eventNamespace`), `scenarios`, `logging`, `bi`,
+`redaction` and `inspector`, each with the settings its `with…` function or
+`provideUwtEventInspector` takes: a pattern is a `RegExp` source, and the one
+value transform is `mask-order-ids`. One more, `lab`, is the lab's own:
+`?lab.logBatching=true` makes its log provider batch, and send when the
+library flushes it. A value reads as JSON, or else as text:
+`?scenarios.emitLifecycleEvents=true`, `?bi.dedupWindowMs=0`,
+`?redaction.scanValuePatterns=["email"]`. **Settings** edits them,
 with a control for each setting — switches, numbers, lists to pick from, lists
 of patterns, and editors for logger levels and the inspector's shortcuts — and
 the JSON itself, and refuses a section, setting or type the library doesn't
@@ -221,11 +245,12 @@ sends. It covers every control on every lab page: the whole scenario API and
 flushing, server rendering and hydration, both fragment pages, two tabs on
 their own channels or one shared, a custom destination, every broker mode
 and RUM's start-up and refresh, RUM's telemetries, the library's settings
-through `?config=`, the debug flags, and the Event Inspector's docks,
+through the URL, the debug flags, and the Event Inspector's docks,
 shortcut, pause, kinds, search, filters, export, paging, resizing, links
 between an error and its log event, and events kept from before opening —
-and the lab's own frame: results beside the buttons, the header and nav
-folding when narrow, and no page wider than a phone. It also runs axe-core's
+Explore's topics, each followed to the mock backend, its banner and the area
+switch — and the lab's own frame: results beside the buttons, the header and
+nav folding when narrow, and no page wider than a phone. It also runs axe-core's
 WCAG 2.2 A and AA rules on every lab page and on the Event Inspector with its
 Export menu and filter help open, measures the contrast of its coloured
 text, and checks its states under forced colours. Internal edge cases —

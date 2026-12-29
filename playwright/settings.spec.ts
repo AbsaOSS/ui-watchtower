@@ -107,7 +107,7 @@ test("Settings opens from the header's Settings icon, as a page of its own, and 
   // Applied, the page reloads, and still closes back to Logging.
   await applyAndReload(page);
   await close.click();
-  await expect(page).toHaveURL(/\/logging\?destination=noop&config=/);
+  await expect(page).toHaveURL(/\/logging\?destination=noop&logging\./);
   await expect(page.getByRole('main').locator('h1').first()).toHaveText(
     'Logging'
   );
@@ -225,7 +225,8 @@ test("Settings' list of sections looks as the lab's nav does: its lettering, and
   await openLab(page, 'bi');
   // The second group: the first has nothing above it to divide it from.
   const group = await look('.lab-nav__group', 1);
-  const link = await look('.lab-nav a:not(.active)');
+  // A row of the nav, not the area switch above them.
+  const link = await look('.lab-nav li a:not(.active)');
 
   await navigate(page, 'Settings');
   // Every area, the first too, under Overview.
@@ -233,7 +234,7 @@ test("Settings' list of sections looks as the lab's nav does: its lettering, and
   for (let index = 0; index < areas; index++) {
     expect(await look('.lab-settings__area', index)).toEqual(group);
   }
-  expect(await look('.lab-settings__nav a:not(.active)')).toEqual(link);
+  expect(await look('.lab-settings__nav li a:not(.active)')).toEqual(link);
 });
 
 test('each section of Settings is a page of its own, listed by area, saying how it applies', async ({
@@ -266,11 +267,15 @@ test('each section of Settings is a page of its own, listed by area, saying how 
   await settingsSection(page, 'Logging');
   await expect(page).toHaveURL(/\/settings\/logging\?destination=noop$/);
   await expect(page).toHaveTitle('Logging · Settings · Watchtower Lab');
-  await expect(main).toContainText('Applies on reload');
+  await expect(main).toContainText('In the URL · applies on reload');
   await settingsSection(page, 'RUM broker');
-  await expect(main).toContainText('Applies on reload, in every tab');
+  await expect(main).toContainText(
+    "On the lab's server, for every tab · applies on reload"
+  );
   await settingsSection(page, 'Debug flags');
-  await expect(main).toContainText('Applies at once, in this browser');
+  await expect(main).toContainText(
+    'In this browser, where the library reads them · applies at once'
+  );
 });
 
 test('changes wait in one bar across the sections, marked in their list, until discarded', async ({
@@ -431,6 +436,20 @@ test("the overview lists what differs from the lab's defaults: a debug flag rese
   ]) {
     await expect(modified).toContainText(text);
   }
+  // By where each is kept, so it's plain what a link carries.
+  const places: [string, string[]][] = [
+    ['In the URL', ['Delivery › Destination', 'Logging › Minimum level']],
+    [
+      "On the lab's server, for every tab",
+      ['RUM broker › Answer /rum/init with']
+    ],
+    ['In this browser, where the library reads them', ['Debug flags › debugBI']]
+  ];
+  for (const [place, settings] of places) {
+    await expect(
+      modified.getByRole('list', { name: place }).getByRole('link')
+    ).toHaveText(settings);
+  }
 
   await modified
     .getByRole('button', { name: 'Reset debugBI to the lab default' })
@@ -484,7 +503,7 @@ test("the header's chips lead to their settings", async ({ page }) => {
   const header = page.locator('.lab-header');
   const title = page.getByRole('main').locator('h1').first();
   await header.getByRole('link', { name: 'destination: rum' }).click();
-  await expect(page).toHaveURL(/\/settings\/delivery\?config=/);
+  await expect(page).toHaveURL(/\/settings\/delivery\?bi\.dedupWindowMs=0$/);
   await expect(title).toHaveText('Delivery');
   await header.getByRole('link', { name: 'broker: ok' }).click();
   await expect(title).toHaveText('RUM broker');
@@ -582,10 +601,14 @@ test('a setting is found by its name, its name in the JSON or what it does, and 
 test('"/" goes to the search, but in a field it is typed', async ({ page }) => {
   await openLab(page, 'settings/app-identity');
   await page.locator('lab-settings-section h1').click();
+  const search = page.getByRole('combobox', { name: 'Find a setting' });
+  // The field says what the key does: a bare "/" says nothing.
+  await expect(search).toHaveAttribute(
+    'placeholder',
+    'Find a setting (press /)'
+  );
   await page.keyboard.press('/');
-  await expect(
-    page.getByRole('combobox', { name: 'Find a setting' })
-  ).toBeFocused();
+  await expect(search).toBeFocused();
 
   const version = page
     .locator('cps-input', { hasText: 'Version' })
@@ -690,8 +713,8 @@ test('Settings checks types against the library, not a wrong value in effect', a
   await press(page, 'Apply and reload');
   // Applied: the page reloads with it.
   await expect
-    .poll(() => new URL(page.url()).searchParams.get('config'))
-    .toBe('{"bi":{"dedupWindowMs":600}}');
+    .poll(() => new URL(page.url()).search)
+    .toBe('?bi.dedupWindowMs=600');
 });
 
 test('Settings controls write the common options into the overlay', async ({
@@ -1204,8 +1227,9 @@ test('a pattern that is not a RegExp is left out with a warning, and the lab sti
 });
 
 test('the start page keeps the startup options', async ({ page }) => {
+  // Explore's, for a first visit (explore.spec has the Workbench's).
   await page.goto('/?destination=noop');
-  await expect(page).toHaveURL(/\/scenarios\?destination=noop$/);
+  await expect(page).toHaveURL(/\/explore\?destination=noop$/);
 });
 
 test('in-app links keep the startup options, and so does applying an overlay', async ({

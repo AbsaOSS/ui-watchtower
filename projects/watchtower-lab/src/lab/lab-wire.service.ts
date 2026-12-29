@@ -6,7 +6,10 @@ import {
   Injectable,
   signal
 } from '@angular/core';
-import { UwtLogRecord } from '@absaoss-cps/ngx-ui-watchtower';
+import {
+  UwtLogRecord,
+  UwtTelemetryObservedEvent
+} from '@absaoss-cps/ngx-ui-watchtower';
 
 /** One RUM event as the mock dataplane received it, with its batch's user. */
 /** An entry the lab's own sink sent, and when it arrived. */
@@ -59,6 +62,53 @@ export function labTelemetriesLabel(
 
 function sameJson(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function field(payload: unknown, key: string): string {
+  const value = (payload as Record<string, unknown> | null)?.[key];
+  return value === undefined || value === null ? '' : String(value);
+}
+
+/**
+ * Whether the mock backend has an event the app handed over, matched by
+ * content: a BI or scenario event's payload is RUM's details, a log record
+ * arrives as it was handed over, and an error, which RUM records its own
+ * way, by its message.
+ */
+export function labArrivals(
+  rum: readonly LabRumEvent[],
+  custom: readonly LabCustomEntry[],
+  logs: readonly UwtLogRecord[]
+): (event: UwtTelemetryObservedEvent) => boolean {
+  // A payload as RUM's details, or as the lab's own sink was given it.
+  const details = new Set([
+    ...rum.map((e) => JSON.stringify(e.details)),
+    ...custom.map((e) => JSON.stringify(e.payload))
+  ]);
+  const errors = [
+    ...rum
+      .filter((e) => e.type.endsWith('js_error_event'))
+      .map((e) => ({
+        message: field(e.details, 'message'),
+        at: e.receivedAt
+      })),
+    ...custom
+      .filter((e) => e.kind === 'error')
+      .map((e) => ({ message: field(e.error, 'message'), at: e.receivedAt }))
+  ];
+  const stored = new Set(logs.map((r) => JSON.stringify(r)));
+  return (event) =>
+    event.destination === 'log-provider'
+      ? stored.has(JSON.stringify(event.payload))
+      : event.kind === 'error'
+        ? // Only its message is known, and an earlier error can share it:
+          // one that arrived after this one was sent.
+          errors.some(
+            (e) =>
+              e.message === field(event.payload, 'message') &&
+              Date.parse(e.at) >= Date.parse(event.capturedAt)
+          )
+        : details.has(JSON.stringify(event.payload));
 }
 
 /** How often "On the wire" and the status bar ask the mock backend, in ms. */

@@ -41,11 +41,11 @@ test("on a shared channel, one tab's host leads for every tab, and another takes
   await first.close();
   await press(second.locator('web-fragment'), 'Run a scenario');
   await expect(second.locator('uwt-inspector')).toContainText(
-    'fragment-journey'
+    'fragment-scenario'
   );
   const events = await backend.rumUntil(
-    (e) => named(e, 'fragment-journey').length > 0
+    (e) => named(e, 'fragment-scenario').length > 0
   );
   expect(named(events, 'fragment_button_clicked')).toHaveLength(1);
-  expect(named(events, 'fragment-journey')).toHaveLength(1);
+  expect(named(events, 'fragment-scenario')).toHaveLength(1);
 });

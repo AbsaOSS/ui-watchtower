@@ -997,3 +997,270 @@ html.lab-insets {
     flex-shrink: 0;
   }
 }
+
+// The area switch, at the top of the nav: Explore, or the Workbench. More
+// specific than the nav's rows, whose look its links would otherwise take.
+.lab-area {
+  display: flex;
+  margin: 0.25rem 1rem 0.25rem;
+  border: 0.0625rem solid var(--cps-color-calm);
+  border-radius: 0.375rem;
+  overflow: hidden;
+  .lab-area__option {
+    flex: 1;
+    padding: 0.375rem 0.5rem;
+    border-left: 0;
+    color: var(--cps-color-calm);
+    font-size: 0.9rem;
+    text-align: center;
+  }
+  .lab-area__option--current {
+    background-color: var(--cps-color-calm);
+    color: #fff;
+    font-weight: 700;
+    &:hover {
+      background-color: var(--cps-color-calm);
+      color: #fff;
+    }
+  }
+}
+
+.lab-area__about,
+.lab-demo-user {
+  margin: 0.25rem 1rem 0.5rem;
+  color: var(--cps-text-secondary);
+  font-size: 0.85rem;
+}
+
+.lab-demo-user__button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cps-color-calm);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  &:focus-visible {
+    @include cps.focus-ring;
+  }
+}
+
+// Explore's note that this run isn't the lab's default.
+.lab-run-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  max-width: 90rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border: 0.0625rem solid var(--cps-color-warn-darken3);
+  border-radius: 0.5rem;
+  background-color: #fff8e6;
+  p {
+    margin: 0;
+  }
+}
+
+// An Explore topic: its examples, and beside them, kept in view, what they
+// sent; how an app does the same below the examples. Stacked below 60rem.
+.lab-topic {
+  max-width: 90rem;
+}
+
+.lab-topic__deeper {
+  margin: 0;
+}
+
+.lab-topic__try {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+@container lab-main (min-width: 60rem) {
+  .lab-topic {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 30rem);
+    align-items: start;
+    gap: 1rem 1.5rem;
+    > h1,
+    > p {
+      grid-column: 1 / -1;
+    }
+    > lab-sent {
+      position: sticky;
+      top: 4.5rem;
+      grid-row: span 2;
+    }
+  }
+}
+
+.lab-sent {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+  border: 0.0625rem solid var(--cps-color-line-mid);
+  border-radius: 0.5rem;
+  background-color: #fff;
+  h2 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+  > p {
+    margin: 0;
+    color: var(--cps-text-secondary);
+    font-size: 0.9rem;
+  }
+}
+
+.lab-sent__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lab-sent__card {
+  padding: 0.5rem 0.75rem;
+  border: 0.0625rem solid var(--cps-color-line-mid);
+  border-radius: 0.375rem;
+  font-size: 0.9rem;
+  p {
+    margin: 0;
+  }
+  summary {
+    color: var(--cps-color-calm);
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .lab-readout {
+    max-height: 14rem;
+    margin-top: 0.25rem;
+  }
+}
+
+.lab-sent__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+}
+
+.lab-sent__kind {
+  padding: 0 0.4rem;
+  border-radius: 0.25rem;
+  background-color: var(--cps-color-highlight-selected);
+  color: var(--cps-color-text-darkest);
+  font-size: 0.8rem;
+}
+
+.lab-sent__name {
+  overflow-wrap: anywhere;
+}
+
+// The Event Inspector's tones.
+.lab-sent__outcome--success {
+  color: var(--cps-color-success-darken2);
+}
+
+.lab-sent__outcome--warn {
+  color: var(--cps-color-warn-darken3);
+  font-weight: 600;
+}
+
+.lab-sent__outcome--error {
+  color: var(--cps-state-error);
+  font-weight: 600;
+}
+
+.lab-sent__facts {
+  margin: 0.25rem 0;
+  padding-left: 1.1rem;
+  color: var(--cps-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.lab-sent__trail {
+  color: var(--cps-text-secondary);
+}
+
+.lab-sent__trail--received {
+  color: var(--cps-color-success-darken2);
+}
+
+// Explore's start page: how an event travels, and the topics.
+.lab-pipeline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  li {
+    padding: 0.5rem 0.75rem;
+    border: 0.0625rem solid var(--cps-color-line-mid);
+    border-radius: 0.375rem;
+    background-color: #fff;
+  }
+  li + li::before {
+    content: '→ ';
+    color: var(--cps-text-secondary);
+  }
+}
+
+.lab-topics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lab-topic-link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  height: 100%;
+  padding: 1rem 1.25rem;
+  border: 0.0625rem solid var(--cps-color-line-mid);
+  border-radius: 0.5rem;
+  background-color: #fff;
+  color: var(--cps-color-text-dark);
+  text-decoration: none;
+  strong {
+    color: var(--cps-color-calm);
+    font-size: 1.1rem;
+  }
+  &:hover {
+    border-color: var(--cps-color-calm);
+  }
+  &:focus-visible {
+    @include cps.focus-ring;
+  }
+}
+
+// A form's values, on Personal data.
+.lab-profile {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  font-size: 0.9rem;
+  div {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+  dt {
+    color: var(--cps-text-secondary);
+  }
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}

@@ -7,7 +7,7 @@ type Option = { label: string; value: string };
  * A setting Settings offers as a control. `section` is where it is kept:
  * `start` for how the lab starts, `rum` for the mock broker's answer,
  * `broker` for its app monitor config, `debug` for the debug flags, and
- * otherwise its section of the `?config=` overlay. `multi` picks several of
+ * otherwise its section of the settings overlay. `multi` picks several of
  * its options; `lines` is a list of strings, one to a line; `levels`,
  * `shortcuts` and `telemetries` have editors of their own.
  */
@@ -34,10 +34,10 @@ export type LabField = {
   | { kind: 'select' | 'multi'; options: Option[] }
 );
 
-/** Kept elsewhere than in the `?config=` overlay. */
+/** Kept elsewhere than in the settings overlay. */
 const OUTSIDE_OVERLAY = new Set(['start', 'rum', 'broker', 'debug']);
 
-/** Whether a field writes into the `?config=` overlay, and so waits for its JSON. */
+/** Whether a field writes into the settings overlay, and so waits for its JSON. */
 export function labInOverlay(field: LabField): boolean {
   return !OUTSIDE_OVERLAY.has(field.section);
 }
@@ -77,11 +77,21 @@ export const LAB_SETTINGS_AREAS = [
   'Advanced'
 ] as const;
 
-/** How a section's settings take effect, as its tag says. */
+/**
+ * Where a section's settings are kept, and when they take effect, as its tag
+ * says. The Overview lists what differs by where it is kept, so it's plain
+ * what a link carries.
+ */
 export const LAB_SETTINGS_APPLIES = {
-  reload: 'Applies on reload',
-  server: 'Applies on reload, in every tab',
-  now: 'Applies at once, in this browser'
+  reload: { kept: 'In the URL', when: 'applies on reload' },
+  server: {
+    kept: "On the lab's server, for every tab",
+    when: 'applies on reload'
+  },
+  now: {
+    kept: 'In this browser, where the library reads them',
+    when: 'applies at once'
+  }
 } as const;
 
 /** A section of Settings: a page of its own, with what it sets. */
@@ -156,7 +166,7 @@ const REDACT_HELP =
 /**
  * The sections of Settings, by what their settings change, each with the
  * controls it offers and what they do. The library's settings are the ones
- * the lab takes in its `?config=` overlay; the app monitor's are the ones
+ * the lab takes in its settings overlay; the app monitor's are the ones
  * most worth trying, with the values the broker answers with, or the app
  * monitor takes, when none is given. Any others are the JSON's.
  */
@@ -593,7 +603,7 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
     label: 'Debug flags',
     area: 'Diagnostics',
     applies: 'now',
-    lead: 'Console lines for what is sent. The library reads them on every event, so they apply at once, without a reload, and are never waiting to be applied.',
+    lead: "Console lines for what is sent. The library reads them from this browser's localStorage on every event, as in your app, so they apply at once, without a reload, and are never waiting to be applied. A link doesn't carry them.",
     fields: [
       {
         kind: 'switch',

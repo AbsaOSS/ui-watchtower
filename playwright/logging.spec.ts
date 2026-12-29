@@ -72,8 +72,8 @@ test('a query filter finds records by correlationId, by level and by time', asyn
 
   // The filter now names the scenario's id.
   await press(page, 'Run query');
-  await expect(readout).toContainText('Inside a journey');
-  expect(await found()).toEqual(['Inside a journey']);
+  await expect(readout).toContainText('Inside a scenario');
+  expect(await found()).toEqual(['Inside a scenario']);
 
   const filter = page.getByRole('textbox', { name: 'Query filter (JSON)' });
   await filter.fill('{ "minLevel": "error" }');

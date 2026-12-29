@@ -83,7 +83,7 @@ export interface UwtLogDetail {
   /**
    * Identifier joining this log line to other telemetry. Pass a
    * {@link UwtScenario.id} here to tie this line to a scenario, and the
-   * same id reaches the logging `query` to read the journey
+   * same id reaches the logging `query` to read the scenario
    * back across every logger that wrote during it.
    */
   correlationId?: string;

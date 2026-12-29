@@ -153,7 +153,7 @@ export class UwtLogTelemetry {
 
   /**
    * Reads records back from the application's log store. Useful for
-   * pulling one journey together — every line written during a scenario
+   * pulling one scenario together — every line written during a scenario
    * shares its id as the correlation id:
    *
    * @example

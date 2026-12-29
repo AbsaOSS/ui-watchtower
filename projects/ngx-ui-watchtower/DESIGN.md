@@ -10,14 +10,14 @@ configuration, log backend and AWS credentials.
 
 ## 1. Goals
 
-- **Scenario health.** Measure whether a user journey (load customer data,
+- **Scenario health.** Measure whether a user's task (load customer data,
   open a report, submit a search, export data) succeeded, how long it took,
   and where the time went — so a regression shows up as a metric, not as a
   support ticket.
-- **Correlated diagnostics.** When a journey fails, make it possible to pull
+- **Correlated diagnostics.** When a scenario fails, make it possible to pull
   the frontend logs, the frontend telemetry and the backend logs for _that
   one run_, using a single identifier.
-- **Code-level diagnostics.** A scenario's status says a journey broke; logs
+- **Code-level diagnostics.** A scenario's status says it broke; logs
   say where in the code and why. Both carry the same `correlationId`, so
   together they read as one trail — from "what failed" to "what the code was
   doing when it did".
@@ -77,7 +77,7 @@ flowchart TD
 | ----------------------------- | ----------------------------------------------------------------------------------- |
 | `UwtLoggerService`            | Factory for named loggers, one per name, plus reading records back                  |
 | `UwtScenarioTelemetryService` | Creates scenarios; settles any still running at page unload                         |
-| `UwtScenario`                 | One independent journey — its steps, aggregates and outcome                         |
+| `UwtScenario`                 | One independent task — its steps, aggregates and outcome                            |
 | `UwtBITelemetryService`       | Discrete business/UX events, deduplicated within a short window                     |
 | `UwtTelemetrySink`            | Abstract destination for scenario and BI events                                     |
 | `UwtRumTelemetrySink`         | The AWS RUM adapter — lazy SDK load, credentials, a pre-init buffer, flushing       |
@@ -535,9 +535,9 @@ interface UwtScenarioAggregate {
   say _when_ it happened. `elapsed` counts from the host page load, so events
   from one page can be lined up against each other; it restarts on every
   reload. `sessionElapsed` counts from the start of the RUM session, which
-  survives a reload (`allowCookies` is on by default), so a journey can be
-  placed in the user's whole session. `endTime` is not a second duration —
-  it is `startTime + delta`, there to place a journey on the wall clock.
+  survives a reload (`allowCookies` is on by default), so a scenario can
+  be placed in the user's whole session. `endTime` is not a second duration —
+  it is `startTime + delta`, there to place a scenario on the wall clock.
 - **`sessionElapsed` is measured by the library.** The RUM client keeps no
   session start time, but records a `session_start` event each time it
   starts a session — on the first page load, after 30 minutes without an
@@ -657,7 +657,7 @@ single-type design avoids.
 
 ## 5. Lifecycle
 
-A scenario is one user journey — load customer data, open a report, submit a
+A scenario is one task a user does — load customer data, open a report, submit a
 search. Any number can run at once, and each is fully independent.
 
 ```mermaid
@@ -680,8 +680,8 @@ rate useless for alerting:
 
 | Status       | Meaning                                                                               | Response                                     |
 | ------------ | ------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `success`    | The journey reached its goal                                                          | —                                            |
-| `failure`    | A defect — the journey broke                                                          | Investigate; page someone if the rate spikes |
+| `success`    | The task reached its goal                                                             | —                                            |
+| `failure`    | A defect — the task broke                                                             | Investigate; page someone if the rate spikes |
 | `abandoned`  | It stopped mattering: the user navigated away, or the page unloaded                   | Engagement signal, not a defect              |
 | `incomplete` | An expected path that missed the goal — no results, a guard declined, a flag rerouted | Product signal, not an engineering one       |
 | `timeout`    | It never settled within its deadline                                                  | Engagement signal, distinct from an abandon  |
@@ -722,7 +722,7 @@ if (!rows.length) {
 
 In application code, call `complete()` / `fail()` / `cancel()` /
 `incomplete()` directly. Naming the outcome at the call site is what lets
-someone find every place a journey can fail by searching for `.fail(`.
+someone find every place a scenario can fail by searching for `.fail(`.
 
 `settle()` exists for adapters — places where the outcome genuinely arrives
 as data:
@@ -744,7 +744,7 @@ all along — use the named method instead.
 
 ### RxJS streams and `traceScenario`
 
-For Observable-driven journeys, the pipeable `traceScenario` operator
+For Observable-driven scenarios, the pipeable `traceScenario` operator
 completes or fails the scenario based on how the stream ends. If it is torn
 down some other way first — a superseding `switchMap`, `takeUntilDestroyed()`,
 a manual unsubscribe — what it records depends on whether a value got
@@ -804,7 +804,7 @@ that already completed or failed (`tap`'s own `unsubscribe` hook fires after
 every teardown, settled or not).
 
 For a multi-value stream — polling, progress, a websocket — stopping after a
-value usually means the user gave up, not that the journey succeeded. Opt
+value usually means the user gave up, not that the task succeeded. Opt
 back into cancelling with `valueThenTeardown: 'cancel'`:
 
 ```ts
@@ -820,7 +820,7 @@ this.api
 ### Measuring what the user waited for
 
 `complete()` stops the clock the moment the JavaScript finishes. For a
-journey that ends in a render, the user is often still looking at the old
+scenario that ends in a render, the user is often still looking at the old
 screen at that moment.
 
 The library does not settle scenarios on paint: how long to wait, and what to
@@ -857,7 +857,7 @@ machinery than the convenience is worth.
 
 ### Backdating
 
-A journey usually starts before the code measuring it runs. Record the real
+A task usually starts before the code measuring it runs. Record the real
 starting point, in epoch milliseconds, and pass it as `startedAt`:
 
 ```ts
@@ -979,19 +979,19 @@ against documentation.
 | Performance measurements                | ✅ via built-in `performance` telemetry + Web Vitals plugin                                                                                                       | `WebVitalsPlugin`, `NavigationPlugin`, `ResourcePlugin`      |
 | Flushing / buffering                    | ✅ `dispatch()`, `dispatchBeacon()`; `dispatchInterval` 5s, `batchLimit` 100 by default, both configurable via `UwtRumAppMonitorConfig`                           | `Orchestration.js` defaults                                  |
 | Custom **metrics**                      | ❌ **not an SDK concept.** Emit events; define CloudWatch RUM _extended metrics_ server-side                                                                      |
-| Correlation identifiers                 | ⚠️ **no built-in scenario correlation.** X-Ray trace ids exist for HTTP; journey correlation is ours to design                                                    |
+| Correlation identifiers                 | ⚠️ **no built-in scenario correlation.** X-Ray trace ids exist for HTTP; correlating scenarios is ours to design                                                  |
 | Reading telemetry back from the browser | ❌ no export/read API                                                                                                                                             |
 | Offline behaviour                       | ⚠️ events sit in the in-memory cache (`eventCacheSize` 1000 by default, configurable) and are lost on tab close; there is no persistent queue                     |
 | Web Worker execution                    | ❌ **not possible** — `SessionManager` reads `window.location.hostname`, `document.cookie` and `navigator.cookieEnabled`, none of which exist in a worker context |
 
 ### Which signals come from where
 
-| Layer                  | Answers                                                                  | Source                                                                   |
-| ---------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| **RUM built-in**       | Is the app fast? Is it erroring? Who uses it?                            | Page views, navigation timing, Web Vitals, JS and HTTP errors, resources |
-| **Scenario telemetry** | Does _this journey_ work, how long does it take, where does the time go? | `{ns}.scenario`                                                          |
-| **BI telemetry**       | Is the feature used, by how many people, in what order?                  | `{ns}.bi`                                                                |
-| **Application logs**   | What exactly happened during this one run?                               | `UwtLoggerService` → your `UwtLogApiProvider`                            |
+| Layer                  | Answers                                                               | Source                                                                   |
+| ---------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| **RUM built-in**       | Is the app fast? Is it erroring? Who uses it?                         | Page views, navigation timing, Web Vitals, JS and HTTP errors, resources |
+| **Scenario telemetry** | Does _this task_ work, how long does it take, where does the time go? | `{ns}.scenario`                                                          |
+| **BI telemetry**       | Is the feature used, by how many people, in what order?               | `{ns}.bi`                                                                |
+| **Application logs**   | What exactly happened during this one run?                            | `UwtLoggerService` → your `UwtLogApiProvider`                            |
 
 The custom layers duplicate nothing built in: the library records no page
 views, does not re-capture unhandled errors, and collects no browser or
@@ -1027,17 +1027,17 @@ and the error-category distribution by `statusCode` and `error.name`. Keeping
 the statuses apart is what makes the failure rate usable for alerting.
 
 **Latency:** total duration (`delta`), with P50–P99 computed AWS-side. A
-journey that settles on an observed paint measures what the user waited for;
+scenario that settles on an observed paint measures what the user waited for;
 mark such scenarios in their `metadata` to separate them.
 
-**Within-journey latency is payload, not a metric.** `steps[].stepDelta`,
+**Latency within a scenario is payload, not a metric.** `steps[].stepDelta`,
 `aggregates[].elapsed` and `callCount` answer "where did the time go" in a
 Logs Insights query, but can't drive a metric while scenarios are packed — a
 metric takes one value per event, and a step array holds many. For
 step-level metrics, either turn on `emitLifecycleEvents` and pay the budget,
 or keep packed emission and treat step timings as a troubleshooting tool.
-`previousStep` (where journeys stop) and `exceededStepsLimit` (a truncated
-step list, not a short journey) answer the two most common step questions
+`previousStep` (where scenarios stop) and `exceededStepsLimit` (a truncated
+step list, not a short scenario) answer the two most common step questions
 without unpacking anything.
 
 **Usage:** scenario counts by `status` over time, unique users (RUM's own
@@ -1080,11 +1080,11 @@ user (userId)
 
 | Identifier      | Origin                                                            | Purpose                                                |
 | --------------- | ----------------------------------------------------------------- | ------------------------------------------------------ |
-| `userId`        | The application, via `UwtTelemetrySink.setUserId`                 | Unique users; cross-session journeys                   |
+| `userId`        | The application, via `UwtTelemetrySink.setUserId`                 | Unique users; one user across sessions                 |
 | _sign-out_      | `setUserId(undefined)` → `startSession({ userId: <fresh uuid> })` | Stops attributing later events to whoever just left    |
 | `sessionId`     | The RUM client, or the shell in a fragment                        | Joins logs to the RUM stream — never minted separately |
 | `scenarioId`    | Generated per scenario                                            | The join key across telemetry, logs and the backend    |
-| `correlationId` | A log field, normally set to a `scenarioId`                       | Ties log lines to a journey                            |
+| `correlationId` | A log field, normally set to a `scenarioId`                       | Ties log lines to a scenario                           |
 
 There is no separate context service holding its own copy of `userId` — a
 second place for the same value to live would only ever drift out of sync
@@ -1369,7 +1369,7 @@ parameters put back as `:name` — a route declared with `matcher` has no
 can't enforce that, so it is documented on the field.
 
 It survives — unlike a BI `route` — because it is captured at `start()`, and
-is therefore genuinely different information: where the journey began,
+is therefore genuinely different information: where the scenario began,
 versus where the page id says it ended.
 
 **What the library cannot fix:** the RUM client still captures the full
@@ -1690,8 +1690,8 @@ provideUwtTelemetry(
 ### User Timings
 
 Set `userTimings: true` — or just turn on the `debugScenario` flag — and every
-scenario and step is mirrored to `performance.mark`/`measure`. That puts the
-journey on the **Performance → Timings** track, next to paint, layout and
+scenario and step is mirrored to `performance.mark`/`measure`. That puts each
+scenario on the **Performance → Timings** track, next to paint, layout and
 network: where you find out _why_ a step was slow, which aggregate numbers in
 CloudWatch cannot tell you. It is off by default because nothing reads these
 entries in production; the flag overrides that because a developer
@@ -1699,7 +1699,7 @@ investigating a deployed build cannot change its config.
 
 Entries are named `<application>:<scenario>:<boundary>:<scenarioId>`. The
 prefix is your application's name, not this library's: filtering the track
-by it shows just your journeys, and on a composed page it keeps one
+by it shows just your scenarios, and on a composed page it keeps one
 fragment's entries apart from another's.
 
 Marks are cleared when a scenario settles. A scenario with no timeout
@@ -1851,7 +1851,7 @@ providers: [
 ];
 ```
 
-### Recording a journey
+### Recording a scenario
 
 ```ts
 const scenario = this.scenarioTelemetry.start({
@@ -1930,7 +1930,7 @@ biTelemetry.track('export_clicked', {
   source: 'customer-table'
 });
 
-// optionally correlated to a journey
+// optionally correlated to a scenario
 biTelemetry.track(
   'export_clicked',
   { exportType: 'csv' },
@@ -1967,7 +1967,7 @@ class CheckoutService {
 }
 ```
 
-`correlationId` is how a log line joins the rest of a journey's telemetry —
+`correlationId` is how a log line joins the rest of a scenario's telemetry —
 pass `scenario.id`, and the same id reaches
 [`query({ correlationId })`](#reading-logs-back) later. Scenarios and logging
 stay independent: a scenario never logs anything itself, and either works
@@ -2101,7 +2101,7 @@ single-queue example above. Splitting streams does not change that pattern.
 ### Reading logs back
 
 ```ts
-class JourneyService {
+class DiagnosticsService {
   private readonly loggerService = inject(UwtLoggerService);
 
   linesOf(scenario: UwtScenario): Promise<UwtLogRecord[]> {
@@ -2110,7 +2110,7 @@ class JourneyService {
 }
 ```
 
-`query` is on the service rather than on a logger, deliberately: one journey
+`query` is on the service rather than on a logger, deliberately: one scenario
 usually spans several loggers, so filtering by `correlationId` has to reach
 across all of them. Filter by `correlationId`, `logger`, `minLevel`, a time
 range, or `limit`.
@@ -2207,11 +2207,11 @@ it when focus is already inside, outside a text field.
 The **Dock** buttons at its top right move it, like Chrome DevTools' dock
 side, and the choice is remembered in this browser:
 
-| Dock                | What you get                                                                                                                                                                                                                                       |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dock                | What you get                                                                                                                                                                                                                                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Dialog (default)    | A non-modal dialog on the right, half the screen wide, between 40rem (or nearly all of a small screen) and 64rem. Draggable, resizable and maximizable, with a Transparency slider. Escape inside it, its header included, closes it and marks the key handled, so cps-ui-kit's notifications stay open; elsewhere, Escape stays the app's. |
-| Separate window     | Its own browser window, which it fills: 1200×800 the first time, then wherever it was last. Closing the window closes the inspector, and so does reloading the app; reloading the window draws it again, with what it had captured.                                                                                |
-| Left, right, bottom | A pane beside or below the app, which moves aside to make room. Drag its inner edge, or focus it and use the arrow keys, to resize it between 30rem (12rem at the bottom) and 80% of the screen; each side remembers its size.                     |
+| Separate window     | Its own browser window, which it fills: 1200×800 the first time, then wherever it was last. Closing the window closes the inspector, and so does reloading the app; reloading the window draws it again, with what it had captured.                                                                                                         |
+| Left, right, bottom | A pane beside or below the app, which moves aside to make room. Drag its inner edge, or focus it and use the arrow keys, to resize it between 30rem (12rem at the bottom) and 80% of the screen; each side remembers its size.                                                                                                              |
 
 Moving it keeps everything captured, the filters and the pause; pages and
 expanded rows start afresh.
@@ -2826,7 +2826,7 @@ buffering events during a probe window and guessing when to give up — and
 losing that race to a slow-booting shell produces the two sessions this
 arrangement exists to prevent.
 
-### Continuing a shell journey
+### Continuing a shell's scenario
 
 A `UwtScenario` is a class instance and cannot cross a realm, but its id is
 just a string. Send it over whatever channel already carries your app state:

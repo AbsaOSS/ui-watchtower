@@ -11,6 +11,13 @@ const PAGES = [
   'web-fragment',
   'inspector',
   'wire',
+  'explore',
+  'explore/feature-health',
+  'explore/feature-use',
+  'explore/logs',
+  'explore/personal-data',
+  'explore/when-rum-fails',
+  'explore/apps-inside-apps',
   'settings',
   ...[
     'app-identity',
@@ -87,7 +94,7 @@ test('a narrower header folds its chips behind Run settings', async ({
   await expect(panel).toContainText('broker: ok');
 });
 
-test("the header's logo and name lead to the start page, keeping the run's options", async ({
+test("the header's logo and name lead to the home page, Explore's Start here, from either area, keeping the run's options", async ({
   page
 }) => {
   await openLab(page, 'bi?destination=noop');
@@ -96,9 +103,9 @@ test("the header's logo and name lead to the start page, keeping the run's optio
     .getByRole('link', { name: 'Watchtower Lab', exact: true });
 
   await home.click();
-  await expect(page).toHaveURL(/\/scenarios\?destination=noop$/);
+  await expect(page).toHaveURL(/\/explore\?destination=noop$/);
   await expect(page.getByRole('main').locator('h1').first()).toHaveText(
-    'Scenarios'
+    'Start here'
   );
 
   // Out of Settings too, which hides the lab's nav.
@@ -108,7 +115,7 @@ test("the header's logo and name lead to the start page, keeping the run's optio
     .click();
   await expect(page).toHaveURL(/\/settings\?destination=noop$/);
   await home.click();
-  await expect(page).toHaveURL(/\/scenarios\?destination=noop$/);
+  await expect(page).toHaveURL(/\/explore\?destination=noop$/);
 });
 
 test('under 900px the nav folds behind a button naming the page', async ({

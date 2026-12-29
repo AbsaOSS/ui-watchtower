@@ -58,7 +58,9 @@ import { LAB_TELEMETRIES } from '../../lab/lab-wire.service';
       <div class="lab-settings__title">
         <h1>{{ section.label }}</h1>
         @if (applies) {
-          <span class="lab-settings__applies">{{ applies }}</span>
+          <span class="lab-settings__applies"
+            >{{ applies.kept }} · {{ applies.when }}</span
+          >
         }
       </div>
       <p>{{ section.lead }}</p>

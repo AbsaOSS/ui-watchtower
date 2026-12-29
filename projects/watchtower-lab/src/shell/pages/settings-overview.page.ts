@@ -1,7 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CpsButtonComponent } from 'cps-ui-kit';
 import { LabSettingsDraft } from '../../lab/lab-settings-draft.service';
+import { LAB_SETTINGS_APPLIES } from '../../lab/lab-settings-fields';
 
 /**
  * Settings' first page: what is waiting to be applied, and what this load
@@ -19,7 +25,7 @@ import { LabSettingsDraft } from '../../lab/lab-settings-draft.service';
         What the next load runs with, by section: how the lab starts, the
         library's settings and the mock backend's answers. Changes wait until
         they are applied, all together, with a reload; the debug flags apply at
-        once.
+        once. A link carries only what is kept in the URL.
       </p>
 
       <div class="lab-card">
@@ -59,26 +65,31 @@ import { LabSettingsDraft } from '../../lab/lab-settings-draft.service';
             Reset puts one back, Reset all every one, to apply with the rest; a
             debug flag goes back at once.
           </p>
-          <ul class="lab-changes">
-            @for (setting of draft.modified(); track setting.id) {
-              <li>
-                <a
-                  [routerLink]="['/settings', setting.section.path]"
-                  queryParamsHandling="preserve"
-                  >{{ setting.section.label }} › {{ setting.label }}</a
-                >
-                <span class="lab-changes__values"
-                  >{{ setting.from }} → {{ setting.to }}</span
-                >
-                <cps-button
-                  type="borderless"
-                  size="xsmall"
-                  label="Reset"
-                  [ariaLabel]="'Reset ' + setting.label + ' to the lab default'"
-                  (clicked)="setting.revert()" />
-              </li>
-            }
-          </ul>
+          @for (place of modifiedByPlace(); track place.id) {
+            <h3 [id]="place.id">{{ place.kept }}</h3>
+            <ul class="lab-changes" [attr.aria-labelledby]="place.id">
+              @for (setting of place.settings; track setting.id) {
+                <li>
+                  <a
+                    [routerLink]="['/settings', setting.section.path]"
+                    queryParamsHandling="preserve"
+                    >{{ setting.section.label }} › {{ setting.label }}</a
+                  >
+                  <span class="lab-changes__values"
+                    >{{ setting.from }} → {{ setting.to }}</span
+                  >
+                  <cps-button
+                    type="borderless"
+                    size="xsmall"
+                    label="Reset"
+                    [ariaLabel]="
+                      'Reset ' + setting.label + ' to the lab default'
+                    "
+                    (clicked)="setting.revert()" />
+                </li>
+              }
+            </ul>
+          }
           <div class="lab-actions">
             <cps-button
               label="Reset all to the lab's defaults"
@@ -94,4 +105,16 @@ import { LabSettingsDraft } from '../../lab/lab-settings-draft.service';
 })
 export class SettingsOverviewPage {
   protected readonly draft = inject(LabSettingsDraft);
+
+  protected readonly modifiedByPlace = computed(() =>
+    Object.entries(LAB_SETTINGS_APPLIES)
+      .map(([applies, { kept }]) => ({
+        id: `lab-kept-${applies}`,
+        kept,
+        settings: this.draft
+          .modified()
+          .filter((setting) => setting.section.applies === applies)
+      }))
+      .filter((place) => place.settings.length > 0)
+  );
 }

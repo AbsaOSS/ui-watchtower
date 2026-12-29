@@ -14,7 +14,7 @@ import {
  */
 export interface UwtLogQuery {
   /**
-   * Pulls one journey's lines together. Pass a {@link UwtScenario.id} to read
+   * Pulls one scenario's lines together. Pass a {@link UwtScenario.id} to read
    * everything logged during that scenario, across services.
    */
   correlationId?: string;

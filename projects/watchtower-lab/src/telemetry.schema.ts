@@ -25,12 +25,18 @@ declare module '@absaoss-cps/ngx-ui-watchtower' {
     'lab-trace-cancel': true;
     'lab-trace-teardown': true;
     'lab-correlated': true;
+    // Explore's stories, named as an app would name them.
+    checkout: true;
+    search: true;
   }
   interface UwtScenarioSteps {
     fetch: true;
     validate: true;
     render: true;
     batch: true;
+    'review-cart': true;
+    pay: true;
+    confirm: true;
   }
   interface UwtBIEventNames {
     lab_button_clicked: true;
@@ -38,11 +44,15 @@ declare module '@absaoss-cps/ngx-ui-watchtower' {
     lab_feature_used: true;
     lab_privacy_checked: true;
     lab_burst: true;
+    theme_changed: true;
+    profile_saved: true;
   }
   interface UwtLoggerNames {
     lab: true;
     noisy: true;
     privacy: true;
+    checkout: true;
+    profile: true;
   }
 }
 

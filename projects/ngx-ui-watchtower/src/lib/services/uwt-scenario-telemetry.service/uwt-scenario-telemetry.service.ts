@@ -22,11 +22,11 @@ import {
 import { UwtTelemetryMonitor } from '../uwt-telemetry-monitor.service/uwt-telemetry-monitor.service';
 
 /**
- * Creates and tracks scenarios — user journeys whose health this telemetry
+ * Creates and tracks scenarios — tasks users do, whose health this telemetry
  * layer measures.
  *
  * Each {@link start} call returns an independent {@link UwtScenario}; there is
- * no "current" scenario, so overlapping journeys are tracked separately.
+ * no "current" scenario, so overlapping scenarios are tracked separately.
  * Scenarios still in flight when the page unloads are settled as `abandoned`.
  *
  * @example
@@ -64,7 +64,7 @@ export class UwtScenarioTelemetryService implements OnDestroy {
    * Emits every scenario record as it settles.
    *
    * Useful for reacting to outcomes without wrapping every call site — a
-   * debug overlay, a retry prompt, a test harness asserting on journeys.
+   * debug overlay, a retry prompt, a test harness asserting on scenarios.
    *
    * @example
    * ```typescript

@@ -52,7 +52,7 @@ import { parseJsonObject } from '../../lab/lab-json';
           </div>
         </div>
         <div class="lab-card">
-          <h2>Tied to a journey</h2>
+          <h2>Tied to a scenario</h2>
           <p>
             A warning whose correlationId is a scenario's id: the filter below
             is set to find it.
@@ -111,7 +111,7 @@ export class LoggingPage {
 
   protected correlated(): void {
     const scenario = this.scenarios.start({ name: 'lab-correlated' });
-    this.lab.warn('Inside a journey', { correlationId: scenario.id });
+    this.lab.warn('Inside a scenario', { correlationId: scenario.id });
     scenario.complete();
     this.filter.set(JSON.stringify({ correlationId: scenario.id }));
   }

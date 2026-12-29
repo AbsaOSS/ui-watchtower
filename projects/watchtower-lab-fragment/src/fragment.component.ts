@@ -88,11 +88,11 @@ export class FragmentComponent {
   }
 
   protected scenario(): void {
-    const journey = this.scenarios.start({ name: 'fragment-journey' });
-    journey.step('fetch');
-    journey.step('render');
-    journey.complete();
-    this.readout.set('fragment-journey completed and sent to the shell.');
+    const scenario = this.scenarios.start({ name: 'fragment-scenario' });
+    scenario.step('fetch');
+    scenario.step('render');
+    scenario.complete();
+    this.readout.set('fragment-scenario completed and sent to the shell.');
   }
 
   protected warn(): void {

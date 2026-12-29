@@ -7,7 +7,6 @@ import {
   UwtTelemetryIdentity
 } from '@absaoss-cps/ngx-ui-watchtower';
 import { UwtEventInspectorConfig } from '@absaoss-cps/ngx-ui-watchtower/event-inspector';
-import { parseJsonObject } from './lab-json';
 
 /** Value transforms a {@link LabConfig} can name. */
 export const LAB_VALUE_TRANSFORMS = {
@@ -82,7 +81,9 @@ export const LAB_DEFAULTS = {
  *   with every tab, rather than one of its own
  * - `?inspector=off` disables the Event Inspector; `noshortcut` drops its
  *   keyboard shortcut
- * - `?config=<JSON>` lays a {@link LabConfig} over the lab's settings
+ * - `?<section>.<setting>=<value>` lays a {@link LabConfig} over the lab's
+ *   settings, one parameter each: `?logging.mirrorErrorsToRum=false`. A value
+ *   reads as JSON, or else as text: `?logging.minLevel=warn`
  */
 export interface LabOptions {
   destination: 'rum' | 'noop' | 'custom';
@@ -105,7 +106,7 @@ export function labOptions(search: string): LabOptions {
     channel: params.get('channel') === 'shared' ? 'shared' : 'tab',
     inspector:
       inspector === 'off' || inspector === 'noshortcut' ? inspector : 'on',
-    config: parseConfig(params.get('config'))
+    config: parseConfig(params)
   };
 }
 
@@ -124,11 +125,41 @@ export function labSearch(options: LabOptions): string {
   if (options.inspector !== 'on') {
     params.set('inspector', options.inspector);
   }
-  if (Object.keys(options.config).length > 0) {
-    params.set('config', JSON.stringify(options.config));
+  for (const [section, settings] of Object.entries(options.config)) {
+    for (const [key, value] of Object.entries(settings ?? {})) {
+      // Text that would read back as something else, `0` or `true`, in JSON.
+      const text =
+        typeof value === 'string' && fromQuery(value) === value
+          ? value
+          : JSON.stringify(value);
+      params.set(`${section}.${key}`, text);
+    }
   }
   const search = params.toString();
   return search ? `?${search}` : '';
+}
+
+/**
+ * `options` with one library setting set in its settings overlay, or taken
+ * out of it with `undefined`, so the lab's own default applies again.
+ */
+export function labWithSetting(
+  options: LabOptions,
+  section: 'scenarios' | 'logging' | 'bi' | 'redaction',
+  key: string,
+  value: unknown
+): LabOptions {
+  const settings: Record<string, unknown> = { ...options.config[section] };
+  if (value === undefined) {
+    delete settings[key];
+  } else {
+    settings[key] = value;
+  }
+  const config: LabConfig = { ...options.config, [section]: settings };
+  if (Object.keys(settings).length === 0) {
+    delete config[section];
+  }
+  return { ...options, config };
 }
 
 /**
@@ -159,7 +190,9 @@ export function labRedaction(
         const transform =
           LAB_VALUE_TRANSFORMS[name as keyof typeof LAB_VALUE_TRANSFORMS];
         if (!transform) {
-          console.warn(`[lab] ?config= has no value transform "${name}".`);
+          console.warn(
+            `[lab] redaction.extraValueTransforms has no "${name}".`
+          );
         }
         return transform ? [transform] : [];
       })
@@ -172,7 +205,7 @@ function patterns(sources: unknown, field: string, flags?: string): RegExp[] {
     try {
       return [new RegExp(String(source), flags)];
     } catch {
-      console.warn(`[lab] ?config= ${field}: "${source}" isn't a RegExp.`);
+      console.warn(`[lab] redaction.${field}: "${source}" isn't a RegExp.`);
       return [];
     }
   });
@@ -182,17 +215,39 @@ function list(value: unknown, field: string): unknown[] | undefined {
   if (value === undefined || Array.isArray(value)) {
     return value;
   }
-  console.warn(`[lab] ?config= ${field} isn't a list; left out.`);
+  console.warn(`[lab] redaction.${field} isn't a list; left out.`);
   return undefined;
 }
 
-function parseConfig(json: string | null): LabConfig {
-  if (!json) {
-    return {};
+/**
+ * The overlay from its `section.setting` parameters. Built with
+ * `Object.fromEntries`, as `JSON.parse` would, so `__proto__` stays a name
+ * the settings check refuses.
+ */
+function parseConfig(params: URLSearchParams): LabConfig {
+  const sections = new Map<string, [string, unknown][]>();
+  params.forEach((text, name) => {
+    const dot = name.indexOf('.');
+    if (dot > 0) {
+      const section = name.slice(0, dot);
+      sections.set(section, [
+        ...(sections.get(section) ?? []),
+        [name.slice(dot + 1), fromQuery(text)]
+      ]);
+    }
+  });
+  return Object.fromEntries(
+    [...sections].map(([section, settings]) => [
+      section,
+      Object.fromEntries(settings)
+    ])
+  );
+}
+
+function fromQuery(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
   }
-  const config = parseJsonObject(json);
-  if (!config) {
-    console.warn('[lab] ?config= is not a JSON object; ignored.');
-  }
-  return config ?? {};
 }

@@ -57,12 +57,14 @@ for (const { name, path, fragment: locate } of COMPOSITIONS) {
     const events = await backend.rumUntil(
       (e) =>
         named(e, 'fragment_button_clicked').length > 0 &&
-        named(e, 'fragment-journey').length > 0
+        named(e, 'fragment-scenario').length > 0
     );
     const clicked = named(events, 'fragment_button_clicked');
     expect(clicked).toHaveLength(1);
     expect(clicked[0].details.application).toBe('Embedded application');
-    expect(named(events, 'fragment-journey')[0].details.status).toBe('success');
+    expect(named(events, 'fragment-scenario')[0].details.status).toBe(
+      'success'
+    );
     await expect(fragment.locator('p').first()).toContainText(
       clicked[0].user.sessionId!.slice(0, 8)
     );

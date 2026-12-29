@@ -28,7 +28,7 @@ import {
 /**
  * How many scenarios may be in flight before a warning suggests a leak.
  *
- * Concurrent scenarios are legitimate — several journeys, tabs or panels
+ * Concurrent scenarios are legitimate — several tasks, tabs or panels
  * can run at once — so this is a smell threshold, not a limit: nothing is
  * dropped or rejected when it is crossed. Set well above any plausible
  * real concurrency, so crossing it might mean scenarios with `timeoutMs: 0` or
@@ -74,11 +74,11 @@ export interface UwtScenarioTelemetryOptions {
 }
 
 /**
- * Creates and tracks scenarios — user journeys whose health telemetry
+ * Creates and tracks scenarios — tasks users do, whose health telemetry
  * measures.
  *
  * Each {@link start} call returns an independent {@link UwtScenario}; there is
- * no "current" scenario, so overlapping journeys are tracked separately.
+ * no "current" scenario, so overlapping scenarios are tracked separately.
  * Scenarios still in flight when the page unloads are settled as
  * `abandoned`, and so are those still running when this is disposed.
  *
@@ -244,7 +244,7 @@ export class UwtScenarioTelemetry {
    * Calls `listener` with every scenario record as it settles.
    *
    * Useful for reacting to outcomes without wrapping every call site — a
-   * debug overlay, a retry prompt, a test harness asserting on journeys.
+   * debug overlay, a retry prompt, a test harness asserting on scenarios.
    * Listeners share one copy of each record, so none of them can change
    * what the sink receives; a throwing listener affects no other.
    *

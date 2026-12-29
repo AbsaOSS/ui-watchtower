@@ -15,6 +15,13 @@ const PAGES = [
   'web-fragment',
   'inspector',
   'wire',
+  'explore',
+  'explore/feature-health',
+  'explore/feature-use',
+  'explore/logs',
+  'explore/personal-data',
+  'explore/when-rum-fails',
+  'explore/apps-inside-apps',
   'settings',
   ...[
     'app-identity',

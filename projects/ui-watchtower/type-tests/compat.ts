@@ -165,7 +165,7 @@ export const configs: [
 ];
 
 /** A scenario, as an application handles one. */
-export function journey(scenario: UwtScenario): UwtScenarioRecord {
+export function handleScenario(scenario: UwtScenario): UwtScenarioRecord {
   scenario.step('fetch', { rows: 1 }).endStep();
   scenario.complete({ statusCode: 200 });
   return scenario.toRecord();

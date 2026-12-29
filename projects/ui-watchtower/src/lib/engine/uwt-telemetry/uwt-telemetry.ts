@@ -73,7 +73,7 @@ export interface UwtTelemetryOptions extends UwtTelemetryConfigOverrides {
  * @group Interfaces
  */
 export interface UwtTelemetry {
-  /** Scenarios — user journeys and their health. */
+  /** Scenarios — tasks users do, and their health. */
   readonly scenarios: UwtScenarioTelemetry;
   /** Business and UX events. */
   readonly bi: UwtBITelemetry;

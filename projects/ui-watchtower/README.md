@@ -10,7 +10,7 @@
 
 Telemetry for any frontend, in three parts:
 
-- **Scenarios** — did a user journey or a workflow succeed, and how long did
+- **Scenarios** — did a user's task or a workflow succeed, and how long did
   it take?
 - **BI events** — which features are used?
 - **Logs** — what exactly happened?
@@ -52,7 +52,7 @@ const telemetry = uwtCreateTelemetry({
   logging: { minLevel: 'warn' } // optional overrides, per concern
 });
 
-// Scenarios: a user journey, its steps and outcome.
+// Scenarios: a task a user does, its steps and outcome.
 const scenario = telemetry.scenarios.start({ name: 'checkout' });
 scenario.step('pay');
 scenario.complete({ metadata: { items: 2 } });

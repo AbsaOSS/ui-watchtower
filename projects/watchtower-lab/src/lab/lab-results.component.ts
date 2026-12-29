@@ -10,7 +10,7 @@ import {
   UwtTelemetryMonitor,
   UwtTelemetryObservedEvent
 } from '@absaoss-cps/ngx-ui-watchtower';
-import { LabWire } from './lab-wire.service';
+import { labArrivals, LabWire } from './lab-wire.service';
 
 /** How many of the page's latest events are listed. */
 const LISTED = 8;
@@ -51,11 +51,8 @@ function nameOf(event: UwtTelemetryObservedEvent): string {
 /**
  * A page's results, beside its actions: the page's own readouts, projected,
  * then what the page has sent since it opened, each ticked once the lab's
- * mock backend has it. The latest change is said in a polite live region.
- *
- * Arrival is matched by content: a BI or scenario event's payload is RUM's
- * details, a log record arrives as it was handed over, and an error, which
- * RUM records its own way, by its message.
+ * mock backend has it ({@link labArrivals}). The latest change is said in a
+ * polite live region.
  */
 @Component({
   selector: 'lab-results',
@@ -92,39 +89,9 @@ export class LabResultsComponent {
   private readonly sent = signal<readonly UwtTelemetryObservedEvent[]>([]);
 
   /** Whether the mock backend has an event. */
-  private readonly arrived = computed(() => {
-    const rum = this.wire.rum();
-    const custom = this.wire.custom();
-    // A payload as RUM's details, or as the lab's own sink was given it.
-    const details = new Set([
-      ...rum.map((e) => JSON.stringify(e.details)),
-      ...custom.map((e) => JSON.stringify(e.payload))
-    ]);
-    const errors = [
-      ...rum
-        .filter((e) => e.type.endsWith('js_error_event'))
-        .map((e) => ({
-          message: field(e.details, 'message'),
-          at: e.receivedAt
-        })),
-      ...custom
-        .filter((e) => e.kind === 'error')
-        .map((e) => ({ message: field(e.error, 'message'), at: e.receivedAt }))
-    ];
-    const logs = new Set(this.wire.logs().map((r) => JSON.stringify(r)));
-    return (event: UwtTelemetryObservedEvent): boolean =>
-      event.destination === 'log-provider'
-        ? logs.has(JSON.stringify(event.payload))
-        : event.kind === 'error'
-          ? // Only its message is known, and an earlier error can share it:
-            // one that arrived after this one was sent.
-            errors.some(
-              (e) =>
-                e.message === field(event.payload, 'message') &&
-                Date.parse(e.at) >= Date.parse(event.capturedAt)
-            )
-          : details.has(JSON.stringify(event.payload));
-  });
+  private readonly arrived = computed(() =>
+    labArrivals(this.wire.rum(), this.wire.custom(), this.wire.logs())
+  );
 
   protected readonly items = computed(() => {
     const arrived = this.arrived();

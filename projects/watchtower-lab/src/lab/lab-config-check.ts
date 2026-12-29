@@ -8,7 +8,7 @@ function typeOf(value: unknown): string {
 }
 
 /**
- * What's wrong with a `?config=` overlay, or `''`: a section the lab doesn't
+ * What's wrong with a settings overlay, or `''`: a section the lab doesn't
  * take, a setting the section doesn't have, or a value of another type than
  * the setting's. `known` holds each section's settings, with values of the
  * types they take — the settings in effect will do.

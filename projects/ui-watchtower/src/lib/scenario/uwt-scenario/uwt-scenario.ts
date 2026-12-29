@@ -88,7 +88,7 @@ const SETTLE_MARK = 'settle';
 const MAX_TIMEOUT_MS = 2_147_483_647;
 
 /**
- * A single in-flight user journey or feature execution.
+ * A single in-flight user task or feature execution.
  *
  * Each call to `start` returns a fresh instance, so scenarios can run
  * concurrently without interfering.
@@ -222,7 +222,7 @@ export class UwtScenario {
   /**
    * The scenario's unique identifier and correlation id — pass it to log
    * calls, BI events, and backend requests to
-   * reassemble a journey across frontend and backend telemetry.
+   * reassemble a scenario across frontend and backend telemetry.
    */
   get id(): string {
     return this._id;
@@ -307,7 +307,7 @@ export class UwtScenario {
   /**
    * Closes the open step as failed, leaving the scenario itself in progress.
    *
-   * Use when a step fails but the journey recovers — a retried request, an
+   * Use when a step fails but the scenario recovers — a retried request, an
    * optional resource that could not be loaded.
    *
    * @param error the thrown value
@@ -323,7 +323,7 @@ export class UwtScenario {
   /**
    * Merges attributes into the scenario record while it is still running.
    *
-   * Facts worth attaching to the whole journey — a row count, which strategy was
+   * Facts worth attaching to the whole scenario — a row count, which strategy was
    * chosen, whether a cache was warm — are usually learned partway through,
    * after `start` and before any outcome is known.
    *

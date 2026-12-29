@@ -45,59 +45,74 @@ import { LabRumCredentialsProvider } from '../lab/lab-rum-credentials.provider';
 
 export { LAB_OPTIONS };
 
-/** The side nav's groups, in order. */
+/** The Workbench's nav groups, in order. */
 export const SHELL_GROUPS = ['Library', 'Embedded apps', 'Tools'] as const;
 
-export const SHELL_PAGES: {
+/** A lab page, in either area. */
+export interface LabPage {
   path: string;
-  group: (typeof SHELL_GROUPS)[number];
   label: string;
   load: NonNullable<Route['loadComponent']>;
-}[] = [
+  /** The other area's page on the same subject: where the area switch leads. */
+  counterpart: string;
+}
+
+/** The Workbench: every control, page by page of the library's API. */
+export const SHELL_PAGES: (LabPage & {
+  group: (typeof SHELL_GROUPS)[number];
+})[] = [
   {
     path: 'scenarios',
+    counterpart: 'explore/feature-health',
     group: 'Library',
     label: 'Scenarios',
     load: () => import('./pages/scenarios.page').then((m) => m.ScenariosPage)
   },
   {
     path: 'bi',
+    counterpart: 'explore/feature-use',
     group: 'Library',
     label: 'BI events',
     load: () => import('./pages/bi.page').then((m) => m.BIPage)
   },
   {
     path: 'logging',
+    counterpart: 'explore/logs',
     group: 'Library',
     label: 'Logging',
     load: () => import('./pages/logging.page').then((m) => m.LoggingPage)
   },
   {
     path: 'identity',
+    counterpart: 'explore',
     group: 'Library',
     label: 'Identity',
     load: () => import('./pages/identity.page').then((m) => m.IdentityPage)
   },
   {
     path: 'privacy',
+    counterpart: 'explore/personal-data',
     group: 'Library',
     label: 'Privacy',
     load: () => import('./pages/privacy.page').then((m) => m.PrivacyPage)
   },
   {
     path: 'lifecycle',
+    counterpart: 'explore',
     group: 'Library',
     label: 'Lifecycle',
     load: () => import('./pages/lifecycle.page').then((m) => m.LifecyclePage)
   },
   {
     path: 'iframe',
+    counterpart: 'explore/apps-inside-apps',
     group: 'Embedded apps',
     label: 'Iframe',
     load: () => import('./pages/fragment.page').then((m) => m.FragmentPage)
   },
   {
     path: 'web-fragment',
+    counterpart: 'explore/apps-inside-apps',
     group: 'Embedded apps',
     label: 'Web Fragment',
     load: () =>
@@ -105,15 +120,75 @@ export const SHELL_PAGES: {
   },
   {
     path: 'inspector',
+    counterpart: 'explore',
     group: 'Tools',
     label: 'Event Inspector',
     load: () => import('./pages/inspector.page').then((m) => m.InspectorPage)
   },
   {
     path: 'wire',
+    counterpart: 'explore',
     group: 'Tools',
     label: 'On the wire',
     load: () => import('./pages/wire.page').then((m) => m.WirePage)
+  }
+];
+
+/**
+ * Explore: a few topics, each answering a question people ask before or
+ * while adding telemetry, in plain words. The Workbench has the rest.
+ */
+export const EXPLORE_PAGES: (LabPage & { question?: string })[] = [
+  {
+    path: 'explore',
+    counterpart: 'scenarios',
+    label: 'Start here',
+    load: () => import('./explore/home.page').then((m) => m.ExploreHomePage)
+  },
+  {
+    path: 'explore/feature-health',
+    counterpart: 'scenarios',
+    label: 'Feature health',
+    question: 'Does it work, and how fast?',
+    load: () =>
+      import('./explore/feature-health.page').then((m) => m.FeatureHealthPage)
+  },
+  {
+    path: 'explore/feature-use',
+    counterpart: 'bi',
+    label: 'Feature use',
+    question: 'What do people use, and how often?',
+    load: () =>
+      import('./explore/feature-use.page').then((m) => m.FeatureUsePage)
+  },
+  {
+    path: 'explore/logs',
+    counterpart: 'logging',
+    label: 'Logs and errors',
+    question: 'What went wrong, and where is it recorded?',
+    load: () => import('./explore/logs.page').then((m) => m.LogsPage)
+  },
+  {
+    path: 'explore/personal-data',
+    counterpart: 'privacy',
+    label: 'Personal data',
+    question: 'Does personal data stay out of what is sent?',
+    load: () =>
+      import('./explore/personal-data.page').then((m) => m.PersonalDataPage)
+  },
+  {
+    path: 'explore/when-rum-fails',
+    counterpart: 'settings/rum-broker',
+    label: 'When RUM fails',
+    question: 'What happens to the app when RUM is down?',
+    load: () => import('./explore/rum-fails.page').then((m) => m.RumFailsPage)
+  },
+  {
+    path: 'explore/apps-inside-apps',
+    counterpart: 'iframe',
+    label: 'Apps inside apps',
+    question: 'How does an embedded app report through the page around it?',
+    load: () => import('./explore/embedded.page').then((m) => m.EmbeddedPage)
   }
 ];
 
@@ -125,7 +200,7 @@ export const SHELL_PAGES: {
 export const SHELL_SETTINGS = { path: 'settings', label: 'Settings' };
 
 const routes: Routes = [
-  ...SHELL_PAGES.map(({ path, label, load }) => ({
+  ...[...EXPLORE_PAGES, ...SHELL_PAGES].map(({ path, label, load }) => ({
     path,
     title: `${label} · Watchtower Lab`,
     loadComponent: load
@@ -141,7 +216,7 @@ const routes: Routes = [
 /**
  * The shell: the realm with the real destination. RUM against the lab's
  * mock dataplane (or noop, or the lab's own sink), logs to its mock backend, the broadcast host for
- * the fragment, and the Event Inspector. A `?config=` overlay replaces the
+ * the fragment, and the Event Inspector. A settings overlay replaces the
  * lab's own settings, one by one.
  */
 export const shellConfig = (options: LabOptions): ApplicationConfig => {
