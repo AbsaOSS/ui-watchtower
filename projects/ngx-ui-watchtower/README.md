@@ -197,6 +197,25 @@ settles), lookups find nothing, `settled$` never emits, loggers do nothing and
 shrink the bundle, but the RUM SDK is loaded on demand, so it's never
 downloaded while telemetry is off.
 
+To keep the destination, for RUM its automatic page views, errors and HTTP
+timings, and turn off only the library's own features, turn them off one by
+one:
+
+```ts
+provideUwtTelemetry(
+  identity,
+  withScenarios({ enabled: false }),
+  withBIEvents({ enabled: false }),
+  withLogging({ enabled: false })
+);
+```
+
+A feature that is off behaves as above, and the destination still starts, so
+`setUserId()` still reaches RUM. What the destination collects on its own is
+its own setting: for RUM, `telemetries` and `disableAutoPageView`. In a
+composed page, turn the same features off in the fragments: the shell records
+whatever they send.
+
 ## Declare your names
 
 Scenario, step, event and logger names are typed, so a typo is a compile
@@ -383,6 +402,10 @@ Fragment code doesn't change. Give each fragment its own `application` name.
 A shell or a fragment needn't be Angular: one built on
 [`@absaoss-cps/ui-watchtower`](https://www.npmjs.com/package/@absaoss-cps/ui-watchtower)
 connects the same way.
+
+A fragment whose application is destroyed mid-scenario, for example when the
+shell unmounts it, still sends its running scenarios, as `abandoned`, and
+its last log lines.
 
 ## Seeing what is sent
 

@@ -5,6 +5,14 @@
  */
 export interface UwtScenarioTelemetryConfig {
   /**
+   * `false` turns scenarios off while the destination keeps running:
+   * `start()` returns an inert scenario that records, times and settles
+   * nothing, and no page listener is added. On when absent. The engine's own
+   * `enabled: false` turns everything off, this included.
+   */
+  enabled?: boolean;
+
+  /**
    * Milliseconds after which an unsettled scenario auto-settles as `timeout`.
    * `0` disables the default; individual scenarios can still opt in.
    */

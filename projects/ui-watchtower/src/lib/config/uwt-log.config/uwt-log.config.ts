@@ -9,6 +9,14 @@ import {
  * @group Interfaces
  */
 export interface UwtLogConfig {
+  /**
+   * `false` turns logging off while the destination keeps running: loggers
+   * write nothing, `query()` resolves `[]` and no page listener is added. On
+   * when absent. The engine's own `enabled: false` turns everything off,
+   * this included.
+   */
+  enabled?: boolean;
+
   /** Records below this severity are discarded. */
   minLevel: UwtLogLevel;
 

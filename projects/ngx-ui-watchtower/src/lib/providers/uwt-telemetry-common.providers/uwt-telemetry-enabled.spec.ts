@@ -25,7 +25,9 @@ import {
   provideUwtTelemetryBroadcastHost,
   provideUwtTelemetryDestination,
   provideUwtTelemetrySink,
+  withBIEvents,
   withLogging,
+  withScenarios,
   withTelemetryEnabled
 } from './uwt-telemetry-common.providers';
 
@@ -287,5 +289,56 @@ describe('withTelemetryEnabled', () => {
       expect(channel).not.toHaveBeenCalled();
       expect(lockRequest).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('a feature turned off', () => {
+  const everyFeatureOff = [
+    withScenarios({ enabled: false }),
+    withBIEvents({ enabled: false }),
+    withLogging({ enabled: false })
+  ];
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    logApi.send.mockClear();
+    logApi.query.mockClear();
+  });
+
+  it('should start the destination, yet record and send nothing, with every feature off', () => {
+    configure(...everyFeatureOff);
+    const sink = TestBed.inject(RecordingSink);
+
+    const scenario = useEverything();
+
+    expect(sink.started).toBe(1);
+    expect(scenario.status).toBeUndefined();
+    expect(sink.events).toEqual([]);
+    expect(sink.errors).toEqual([]);
+    expect(logApi.send).not.toHaveBeenCalled();
+  });
+
+  it('should add no page listeners, and read no logs back, with every feature off', async () => {
+    configure(...everyFeatureOff);
+    const onWindow = jest.spyOn(window, 'addEventListener');
+    const onDocument = jest.spyOn(document, 'addEventListener');
+
+    TestBed.inject(UwtScenarioTelemetryService);
+    const logger = TestBed.inject(UwtLoggerService);
+
+    expect(onWindow).not.toHaveBeenCalled();
+    expect(onDocument).not.toHaveBeenCalled();
+    expect(await logger.query({})).toEqual([]);
+    expect(logApi.query).not.toHaveBeenCalled();
+  });
+
+  it('should leave the other features working', () => {
+    configure(withBIEvents({ enabled: false }));
+    const sink = TestBed.inject(RecordingSink);
+
+    useEverything();
+
+    expect(sink.events).toEqual(['com.uwt.scenario']);
+    expect(logApi.send).toHaveBeenCalled();
   });
 });

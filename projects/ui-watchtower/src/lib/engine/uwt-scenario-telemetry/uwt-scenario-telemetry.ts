@@ -53,7 +53,10 @@ export interface UwtScenarioTelemetryOptions {
   redact: UwtRedactConfig;
   /** Where settled scenarios and their steps go. */
   sink: UwtTelemetrySink;
-  /** `false` makes every scenario inert. Default `true`. */
+  /**
+   * `false` makes every scenario inert, as does `config.enabled: false`.
+   * Default `true`.
+   */
   enabled?: boolean;
   /**
    * The page whose lifecycle settles and flushes scenarios: in-flight ones
@@ -80,7 +83,8 @@ export interface UwtScenarioTelemetryOptions {
  * Each {@link start} call returns an independent {@link UwtScenario}; there is
  * no "current" scenario, so overlapping scenarios are tracked separately.
  * Scenarios still in flight when the page unloads are settled as
- * `abandoned`, and so are those still running when this is disposed.
+ * `abandoned` (`page-hidden`), and so are those still running when this is
+ * disposed (`disposed`).
  *
  * @example
  * ```typescript
@@ -116,7 +120,8 @@ export class UwtScenarioTelemetry {
     this.config = options.config;
     this.redact = uwtRedactConfigFor(options.redact, options.config.redact);
     this.sink = options.sink;
-    this.enabled = options.enabled !== false;
+    this.enabled =
+      options.enabled !== false && options.config.enabled !== false;
     this.runOutside = options.runOutside;
     this.report = options.report;
     this.monitor = options.monitor;
@@ -124,7 +129,7 @@ export class UwtScenarioTelemetry {
     this.stopListening = this.enabled
       ? uwtListenToPage(
           uwtTelemetryDocument(options.document),
-          () => this.flushActive(),
+          () => this.flushActive('page-hidden'),
           () => this.flushSink()
         )
       : () => undefined;
@@ -271,7 +276,7 @@ export class UwtScenarioTelemetry {
     this.disposed = true;
     this.stopListening();
     if (this.enabled) {
-      this.flushActive();
+      this.flushActive('disposed');
     }
     this.listeners.clear();
   }
@@ -319,15 +324,19 @@ export class UwtScenarioTelemetry {
    *
    * Scenario emission is synchronous, so everything settled here reaches the
    * sink before the beacon goes out.
+   *
+   * @param cause why they stop: the page went away, or this was disposed while
+   *   the page stays (a fragment unmounted by its shell). Recorded as the
+   *   reason and as `metadata.abandonedBy`, so the two can be told apart.
    */
-  private flushActive(): void {
+  private flushActive(cause: 'page-hidden' | 'disposed'): void {
     uwtSafeVoid(
       'scenarioTelemetry.flush',
       () => {
         for (const scenario of this.getActive()) {
           scenario.settle('abandoned', {
-            reason: 'page-hidden',
-            metadata: { abandonedBy: 'page-hidden' }
+            reason: cause,
+            metadata: { abandonedBy: cause }
           });
         }
         this.sink.flush(true);

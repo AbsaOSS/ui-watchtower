@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.6.0](https://github.com/AbsaOSS/ui-watchtower/compare/ngx-ui-watchtower-v0.5.1...ngx-ui-watchtower-v0.6.0) (2026-12-10)
+
+
+### Features
+
+* let each feature be turned off while the destination keeps running ([#59](https://github.com/AbsaOSS/ui-watchtower/issues/59)) ([7c2a815](https://github.com/AbsaOSS/ui-watchtower/commit/7c2a815534c41f9dd255f3124e963e243e90ef69))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @absaoss-cps/ui-watchtower bumped from ^0.1.1 to ^0.2.0
+
+## [0.5.1](https://github.com/AbsaOSS/ui-watchtower/compare/ngx-ui-watchtower-v0.5.0...ngx-ui-watchtower-v0.5.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* send a fragment's in-flight scenarios and last logs before its channel closes on destroy ([#56](https://github.com/AbsaOSS/ui-watchtower/issues/56)) ([acd3045](https://github.com/AbsaOSS/ui-watchtower/commit/acd30450a0c85bd6d53fb4023aa2e81f8e1c9748))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @absaoss-cps/ui-watchtower bumped from ^0.1.0 to ^0.1.1
+
 ## [0.5.0](https://github.com/AbsaOSS/ui-watchtower/compare/ngx-ui-watchtower-v0.4.0...ngx-ui-watchtower-v0.5.0) (2026-11-18)
 
 

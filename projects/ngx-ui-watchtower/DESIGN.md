@@ -212,6 +212,13 @@ works with any destination. Log lines are not part of it: they go to the
 application's own log backend through `UWT_LOG_API_PROVIDER`, whatever the
 destination.
 
+A destination that releases something when the application is destroyed
+does it in a `DestroyRef.onDestroy` callback registered in its constructor,
+not in `ngOnDestroy`. Angular calls `ngOnDestroy` dependencies first, so a
+destination's own would run before the services using it settle their
+scenarios and flush; the callbacks run after every `ngOnDestroy`. The
+library's own destinations work this way.
+
 ```ts
 providers: [
   provideUwtTelemetry({ application: 'my-app', environment, version }),
@@ -687,7 +694,8 @@ rate useless for alerting:
 | `timeout`    | It never settled within its deadline                                                  | Engagement signal, distinct from an abandon  |
 
 `metadata.abandonedBy` records which kind of abandonment it was — `'caller'`
-for `cancel()`, `'page-hidden'` for an unload. `timeout` is its own status
+for `cancel()`, `'page-hidden'` for an unload, `'disposed'` for an
+application destroyed while the page stays. `timeout` is its own status
 rather than a third cause under `abandoned`, so it can be filtered and
 alerted on directly.
 
@@ -712,6 +720,11 @@ if (!rows.length) {
 - **Unload.** On `pagehide`, every running scenario settles as `abandoned`
   (`page-hidden`) and the sink is flushed with a beacon. Emission is
   synchronous, so everything settled here reaches the sink first.
+- **Destroy.** When the application is destroyed — a fragment unmounted by
+  its shell, say — every running scenario settles as `abandoned`
+  (`disposed`, so it is not mistaken for an unload), and the sink and the
+  log provider are flushed. The destinations and the broadcast channel close only after
+  that, so those last records still go out.
 - **Going hidden.** Mobile browsers often kill a backgrounded tab without a
   `pagehide`, so on `visibilitychange` to `hidden` the sink is flushed too —
   but scenarios keep running, since the user may come back.
@@ -1461,6 +1474,7 @@ provideUwtTelemetry(
     eventNamespace: 'com.uwt'
   },
   withScenarios({
+    enabled: true, // false turns scenarios off; the destination keeps running
     defaultTimeoutMs: 30_000, // 0 disables the timeout
     emitLifecycleEvents: false, // one event per step — see §6, "The session event budget"
     maxSteps: 50,
@@ -1469,12 +1483,14 @@ provideUwtTelemetry(
     redact: true
   }),
   withLogging({
+    enabled: true, // false turns logging off
     minLevel: 'log',
     // levels: { checkout: 'log' }, — per-logger overrides, none by default
     mirrorErrorsToRum: false,
     redact: true
   }),
   withBIEvents({
+    enabled: true, // false turns BI events off
     dedupWindowMs: 400,
     dedupMaxKeys: 100,
     redact: true
@@ -1567,6 +1583,18 @@ switching at runtime (consent) is out of scope. `start()` returns a real
 `UwtScenario` in an internal inert state, because its private fields make the
 type nominal; each keeps its own id, since callers key maps and
 `parentScenarioId` by it.
+
+Each feature can also be turned off alone: `enabled: false` in
+`withScenarios`, `withBIEvents` or `withLogging` (the core's `scenarios`, `bi`
+and `logging`). That feature is inert as above, while the destination still
+starts: an app keeps RUM's own page views, web vitals, errors and HTTP timings
+without the library's scenarios, BI events and logs. The destination has no
+switch of its own here. What it collects by itself is its configuration (for
+RUM, `telemetries` and `disableAutoPageView`), so the same model fits any
+destination, and a destination that isn't wanted at all is
+`withTelemetryEnabled(false)`. Broadcast follows only the overall switch: a
+fragment with every feature off still opens its channel, and a shell's host
+records whatever fragments send, so fragments turn off the same features.
 
 ### AWS credentials
 

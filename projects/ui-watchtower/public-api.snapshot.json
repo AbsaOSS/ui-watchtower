@@ -56,6 +56,7 @@
       "interface",
       "dedupMaxKeys: number",
       "dedupWindowMs: number",
+      "enabled?: boolean | undefined",
       "redact: boolean"
     ],
     "UwtBITelemetryOptions": [
@@ -157,6 +158,7 @@
     ],
     "UwtLogConfig": [
       "interface",
+      "enabled?: boolean | undefined",
       "levels?: Partial<Record<string, UwtLogLevel>> | undefined",
       "minLevel: UwtLogLevel",
       "mirrorErrorsToRum: boolean",
@@ -433,6 +435,7 @@
       "interface",
       "defaultTimeoutMs: number",
       "emitLifecycleEvents: boolean",
+      "enabled?: boolean | undefined",
       "markCleanupFallbackMs: number",
       "maxSteps: number",
       "redact: boolean",

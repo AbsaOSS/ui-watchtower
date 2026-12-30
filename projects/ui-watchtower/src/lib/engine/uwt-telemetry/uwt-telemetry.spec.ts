@@ -15,8 +15,13 @@ import {
 import { UwtTelemetrySink } from '../../sinks/uwt-telemetry/uwt-telemetry-abstract.sink/uwt-telemetry-abstract.sink';
 import { UWT_REDACTED } from '../../utils/uwt-telemetry-redact.util/uwt-telemetry-redact.util';
 import * as uwtTelemetrySafeUtil from '../../utils/uwt-telemetry-safe.util/uwt-telemetry-safe.util';
+import { UwtScenario } from '../../scenario/uwt-scenario/uwt-scenario';
 import { UwtTelemetryMonitor } from '../uwt-telemetry-monitor/uwt-telemetry-monitor';
-import { UwtTelemetryOptions, uwtCreateTelemetry } from './uwt-telemetry';
+import {
+  UwtTelemetry,
+  UwtTelemetryOptions,
+  uwtCreateTelemetry
+} from './uwt-telemetry';
 
 /** Keeps what the engine sends, so a test can assert on it. */
 class RecordingSink extends UwtTelemetrySink {
@@ -459,6 +464,97 @@ describe('uwtCreateTelemetry', () => {
     });
   });
 
+  describe('a feature turned off', () => {
+    /** Uses every feature once, the way application code does. */
+    function useEverything(telemetry: UwtTelemetry): UwtScenario {
+      const scenario = telemetry.scenarios.start({ name: 'checkout' });
+      scenario.complete();
+      telemetry.bi.track('export_clicked');
+      telemetry.logging.getLogger('checkout').error('Payment failed');
+      return scenario;
+    }
+
+    it.each<[string, Partial<UwtTelemetryOptions>, Record<string, number>]>([
+      [
+        'scenarios',
+        { scenarios: { enabled: false } },
+        { scenarios: 0, bi: 1, logs: 1 }
+      ],
+      [
+        'BI events',
+        { bi: { enabled: false } },
+        { scenarios: 1, bi: 0, logs: 1 }
+      ],
+      [
+        'logging',
+        { logging: { enabled: false, mirrorErrorsToRum: true } },
+        { scenarios: 1, bi: 1, logs: 0 }
+      ]
+    ])(
+      'should leave %s inert and the other features working',
+      (_, overrides, sent) => {
+        const { telemetry, sink, logApi } = engine(overrides);
+
+        useEverything(telemetry);
+
+        expect({
+          scenarios: sink.ofType('com.cart.scenario').length,
+          bi: sink.ofType('com.cart.bi').length,
+          logs: logApi.records.length + sink.errors.length
+        }).toEqual(sent);
+      }
+    );
+
+    it('should send nothing and watch no page with every feature off, but still pass the user and flushes on', async () => {
+      jest.useFakeTimers();
+      const onWindow = jest.spyOn(window, 'addEventListener');
+      const onDocument = jest.spyOn(document, 'addEventListener');
+      const { telemetry, sink, logApi } = engine({
+        scenarios: { enabled: false, defaultTimeoutMs: 1_000 },
+        bi: { enabled: false },
+        logging: { enabled: false }
+      });
+      logApi.records.push({
+        timestamp: '2026-01-01T00:00:00.000Z',
+        level: 'log',
+        message: 'stored earlier',
+        logger: 'checkout',
+        application: 'cart',
+        environment: 'test',
+        version: '1.0.0'
+      });
+
+      const scenario = useEverything(telemetry);
+      telemetry.setUserId('user-1');
+      telemetry.flush(true);
+
+      expect(scenario.status).toBeUndefined();
+      expect(sink.events).toEqual([]);
+      expect(sink.errors).toEqual([]);
+      expect(logApi.records).toHaveLength(1);
+      expect(await telemetry.logging.query()).toEqual([]);
+      expect(sink.userId).toBe('user-1');
+      expect(sink.flushes).toEqual([true]);
+      expect(onWindow).not.toHaveBeenCalled();
+      expect(onDocument).not.toHaveBeenCalled();
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it('should leave every feature off while the engine is off, whatever the feature says', () => {
+      const { telemetry, sink, logApi } = engine({
+        enabled: false,
+        scenarios: { enabled: true },
+        bi: { enabled: true },
+        logging: { enabled: true }
+      });
+
+      useEverything(telemetry);
+
+      expect(sink.events).toEqual([]);
+      expect(logApi.records).toEqual([]);
+    });
+  });
+
   describe('the page', () => {
     function hide(state: 'hidden' | 'visible'): void {
       jest.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
@@ -472,6 +568,12 @@ describe('uwtCreateTelemetry', () => {
       window.dispatchEvent(new Event('pagehide'));
 
       expect(scenario.status).toBe('abandoned');
+      expect(sink.ofType('com.cart.scenario')).toEqual([
+        expect.objectContaining({
+          reason: 'page-hidden',
+          metadata: { abandonedBy: 'page-hidden' }
+        })
+      ]);
       expect(sink.flushes).toEqual([true]);
       expect(logApi.flushCount).toBe(1);
     });
@@ -532,6 +634,21 @@ describe('uwtCreateTelemetry', () => {
       window.dispatchEvent(new Event('pagehide'));
       expect(sink.flushes).toEqual([true]);
       expect(logApi.flushCount).toBe(1);
+    });
+
+    it('should record disposal, not a page hide, as the cause', () => {
+      const { telemetry, sink } = engine();
+      telemetry.scenarios.start({ name: 'checkout' });
+
+      telemetry.dispose();
+
+      expect(sink.ofType('com.cart.scenario')).toEqual([
+        expect.objectContaining({
+          status: 'abandoned',
+          reason: 'disposed',
+          metadata: { abandonedBy: 'disposed' }
+        })
+      ]);
     });
 
     it('should change nothing else afterwards: BI events, the user and flushes still reach the destination', () => {
