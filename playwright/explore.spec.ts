@@ -45,6 +45,55 @@ test('the area switch leads to the same subject in the other area, without a rel
   );
 });
 
+test("Home's logo blinks, then builds its tower level by level, and ends as the logo", async ({
+  page
+}) => {
+  await openLab(page, 'explore');
+  const logo = page.locator('.lab-emblem');
+  const levels = await logo.evaluate(async (svg) => {
+    const animations = svg.getAnimations({ subtree: true });
+    await Promise.all(animations.map((animation) => animation.finished));
+    return [...svg.querySelectorAll('.lab-emblem__level')].map((level) => ({
+      delay: parseFloat(getComputedStyle(level).animationDelay),
+      opacity: getComputedStyle(level).opacity
+    }));
+  });
+  const delays = levels.map((level) => level.delay);
+  expect(delays).toHaveLength(4);
+  expect(delays[0]).toBeGreaterThan(0);
+  expect(delays).toEqual([...new Set(delays)].sort((a, b) => a - b));
+  expect(levels.every((level) => level.opacity === '1')).toBe(true);
+  await expect(logo.locator('.lab-emblem__lower-lid')).toHaveCSS(
+    'opacity',
+    '0'
+  );
+});
+
+test("with less motion asked for, Home's logo is there at once, still", async ({
+  page
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openLab(page, 'explore');
+  const logo = page.locator('.lab-emblem');
+  await expect(logo).toBeVisible();
+  expect(
+    await logo.evaluate((svg) => svg.getAnimations({ subtree: true }).length)
+  ).toBe(0);
+  await expect(logo.locator('.lab-emblem__level').last()).toHaveCSS(
+    'opacity',
+    '1'
+  );
+
+  // Drawn in the page, so that it can move: the same shapes as the file's.
+  const file = await (
+    await page.request.get('/assets/logo/logo-mark.svg')
+  ).text();
+  const shapes = await logo
+    .locator('path:not(.lab-emblem__lower-lid)')
+    .evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
+  expect(shapes).toEqual([...file.matchAll(/ d="([^"]+)"/g)].map((m) => m[1]));
+});
+
 test('scenarios, BI events and logs have a section of their own, in both areas', async ({
   page
 }) => {

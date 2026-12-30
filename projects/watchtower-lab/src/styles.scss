@@ -1732,6 +1732,150 @@ html.lab-insets {
   font-size: 1.25rem;
 }
 
+.lab-hero {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+
+  h1 {
+    margin: 0 0 0.75rem;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+// A phone: the logo above the text, which needs the whole width.
+@container lab-main (max-width: 36rem) {
+  .lab-hero {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+}
+
+// Home's logo. As the page opens, a whole eye blinks, opens as the logo's
+// half one while it rises to its place, and the tower appears under it, level
+// by level. Its styles at rest are the finished logo, for less motion too.
+.lab-emblem {
+  flex: none;
+  width: 8rem;
+  height: 8rem;
+
+  path {
+    fill: none;
+    stroke-width: 16px;
+    stroke-linecap: round;
+  }
+}
+
+.lab-emblem__eye,
+.lab-emblem__blink {
+  // The pupil's centre.
+  transform-origin: 128px 98px;
+}
+
+.lab-emblem__lower-lid {
+  opacity: 0;
+}
+
+.lab-emblem__level {
+  transform-origin: 128px 128px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lab-emblem__eye {
+    animation: lab-emblem-rise 2s backwards;
+  }
+
+  .lab-emblem__blink {
+    animation: lab-emblem-blink 2s backwards;
+  }
+
+  .lab-emblem__upper-lid {
+    animation: lab-emblem-upper-lid 2s backwards;
+  }
+
+  .lab-emblem__lower-lid {
+    animation: lab-emblem-lower-lid 2s backwards;
+  }
+
+  .lab-emblem__level {
+    animation: lab-emblem-level 0.4s ease-out backwards;
+
+    @for $i from 1 through 4 {
+      &:nth-of-type(#{$i}) {
+        animation-delay: #{1.75s + ($i - 1) * 0.18s};
+      }
+    }
+  }
+}
+
+// In the middle of the disc, and larger, until the tower needs the room.
+@keyframes lab-emblem-rise {
+  0%,
+  68% {
+    transform: translateY(30px) scale(1.5);
+  }
+
+  92%,
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes lab-emblem-blink {
+  0%,
+  25%,
+  38%,
+  62%,
+  78%,
+  100% {
+    transform: none;
+  }
+
+  30%,
+  68% {
+    transform: scaleY(0.08);
+  }
+}
+
+// Down, to meet the lower lid at the corners of the eye.
+@keyframes lab-emblem-upper-lid {
+  0%,
+  68% {
+    transform: translateY(14px);
+  }
+
+  84%,
+  100% {
+    transform: none;
+  }
+}
+
+// Gone while the eye is closed.
+@keyframes lab-emblem-lower-lid {
+  0%,
+  68% {
+    opacity: 1;
+    transform: translateY(-14px);
+  }
+
+  68.1%,
+  100% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+@keyframes lab-emblem-level {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scaleX(0.5);
+  }
+}
+
 .lab-pipeline {
   display: flex;
   flex-wrap: wrap;
