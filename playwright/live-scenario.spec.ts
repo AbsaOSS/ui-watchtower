@@ -393,6 +393,33 @@ test('from the keyboard: Enter starts it and adds a step, and the focus moves on
   await expect(title).toBeFocused();
 });
 
+for (const how of ['the keyboard', 'a click']) {
+  test(`on a phone, ended by ${how}, Run again gets the focus and is not under the bars at the top`, async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await openLab(page, 'scenarios');
+    await press(page, 'Start scenario');
+    await openByHand(page, 'pay');
+    const fail = card(page).getByRole('button', { name: 'Fail', exact: true });
+    // Its bar goes when it ends, and Run again comes higher up: from here,
+    // that would be under the bars.
+    await fail.evaluate((el) =>
+      window.scrollBy(0, el.getBoundingClientRect().top - 110)
+    );
+    await (how === 'a click' ? fail.click() : fail.press('Enter'));
+
+    const again = card(page).getByRole('button', { name: 'Run again' });
+    await expect(again).toBeFocused();
+    const uncovered = () =>
+      again.evaluate((el) => {
+        const { left, top } = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(left + 8, top + 4));
+      });
+    await expect.poll(uncovered).toBe(true);
+  });
+}
+
 test('it needs a name and a time limit, and says so', async ({ page }) => {
   await openLab(page, 'scenarios');
   const start = page.getByRole('button', { name: 'Start scenario' });
@@ -410,6 +437,9 @@ test('running and ended: no WCAG 2.2 A or AA violations, and no wider than a pho
 }) => {
   await openLab(page, 'scenarios');
   const check = async () => {
+    // From the top: wherever the clicks left the page, a control can be partly
+    // under a bar, which scrolling solves but the target size rule reports.
+    await page.evaluate(() => window.scrollTo(0, 0));
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();

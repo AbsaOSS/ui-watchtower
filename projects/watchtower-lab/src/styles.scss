@@ -2,6 +2,12 @@
 @use 'lab-base';
 @use 'cps-ui-kit/styles/mixins' as cps;
 
+// What the page scrolls to, such as a control that gets the focus, stops below
+// the fixed header, and the pages' bar under it in a narrow window.
+html {
+  scroll-padding-top: 6.5rem;
+}
+
 // The embedded application's box, the same whether it is embedded in an
 // iframe or as a Web Fragment: a fixed size, scrolling inside, on white.
 .lab-embed {

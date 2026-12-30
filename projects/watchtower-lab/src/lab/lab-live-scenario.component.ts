@@ -553,12 +553,20 @@ export class LabLiveScenarioComponent {
     // Each phase takes the last one's controls away. When the focus was in
     // them, it moves on: to Run again, or to the title. A timeout comes by
     // itself, maybe mid-keystroke, so it never puts it on a button.
+    let before = untracked(this.live.phase);
     effect(() => {
       const phase = this.live.phase();
-      if (!this.host.nativeElement.contains(this.document.activeElement)) {
+      if (phase === before) {
         return;
       }
+      before = phase;
       const byHand = untracked(this.state) !== 'timeout';
+      const focused = this.document.activeElement;
+      // Safari doesn't focus a button it clicks: the focus is then nowhere.
+      const clicked = byHand && focused === this.document.body;
+      if (!clicked && !this.host.nativeElement.contains(focused)) {
+        return;
+      }
       afterNextRender(
         () =>
           this.host.nativeElement
