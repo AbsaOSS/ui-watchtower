@@ -20,7 +20,12 @@ import {
   RouterLinkActive,
   RouterOutlet
 } from '@angular/router';
-import { CpsIconComponent, CpsTooltipDirective } from 'cps-ui-kit';
+import {
+  CpsIconComponent,
+  CpsMenuComponent,
+  CpsMenuItem,
+  CpsTooltipDirective
+} from 'cps-ui-kit';
 import { filter } from 'rxjs';
 import { UwtTelemetrySink } from '@absaoss-cps/ngx-ui-watchtower';
 import { UwtEventInspectorService } from '@absaoss-cps/ngx-ui-watchtower/event-inspector';
@@ -30,7 +35,7 @@ import { LabRumCredentialsProvider } from '../lab/lab-rum-credentials.provider';
 import { LabLiveScenario } from '../lab/lab-live-scenario.service';
 import { LabReturnPage } from '../lab/lab-return-page';
 import { LabRunBannerComponent } from '../lab/lab-run-banner.component';
-import { ANNA, LAB_USER_NAMES } from '../lab/lab-users';
+import { ANNA, BEN, LAB_USER_NAMES } from '../lab/lab-users';
 import { labTelemetriesLabel, LabWire } from '../lab/lab-wire.service';
 import {
   EXPLORE_PAGES,
@@ -66,6 +71,7 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
   selector: 'lab-root',
   imports: [
     CpsIconComponent,
+    CpsMenuComponent,
     CpsTooltipDirective,
     LabRunBannerComponent,
     NgTemplateOutlet,
@@ -102,19 +108,34 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
         </details>
       }
       <span class="lab-spacer"></span>
-      <span
+      <button
+        type="button"
         class="lab-user"
-        [cpsTooltip]="userTitle()"
-        tooltipOpenDelay="0"
-        tooltipPosition="bottom"
-        >{{ identity().userId ? 'Signed in' : 'Signed out' }}</span
-      >
+        aria-haspopup="menu"
+        [attr.aria-expanded]="userMenuOpen()"
+        [attr.aria-label]="userTitle()"
+        (click)="toggleUserMenu($event)">
+        <cps-icon icon="user" size="1.25rem" />
+        <span class="lab-user__name">{{ userName() }}</span>
+        <cps-icon icon="chevron-down-2" size="0.75rem" />
+      </button>
+      <!-- cps-menu needs a ResizeObserver, which a server doesn't have. -->
+      @if (hydrated()) {
+        <cps-menu
+          [header]="userChoices().header"
+          [items]="userChoices().items"
+          [withArrow]="false"
+          (menuShown)="userMenuOpen.set(true)"
+          (menuHidden)="userMenuOpen.set(false)" />
+      }
       <button
         type="button"
         class="lab-header-button"
+        aria-label="Event Inspector"
         [attr.aria-pressed]="inspector.isOpen()"
         (click)="inspector.isOpen() ? inspector.close() : inspector.open()">
-        Event Inspector
+        <cps-icon class="lab-header-button__icon" icon="eye" size="1.25rem" />
+        <span class="lab-header-button__name">Event Inspector</span>
       </button>
       <button
         type="button"
@@ -215,17 +236,6 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
                 >
               </div>
               <p class="lab-area__about">{{ areaAbout() }}</p>
-              @if (area() === 'explore') {
-                <p class="lab-demo-user">
-                  Demo user: {{ demoUser() }}
-                  <button
-                    type="button"
-                    class="lab-demo-user__button"
-                    (click)="toggleDemoUser()">
-                    {{ identity().userId ? 'Sign out' : 'Sign in as Anna' }}
-                  </button>
-                </p>
-              }
               @for (group of groups(); track group.name) {
                 <p class="lab-nav__group" [id]="'lab-nav-' + group.name">
                   {{ group.name }}
@@ -319,15 +329,25 @@ export class ShellComponent {
     this.area() === 'explore' ? this.exploreGroups : this.workbenchGroups
   );
 
-  /** Who is signed in: their name, when the lab knows it, and their id. */
-  protected readonly userTitle = computed(() => {
+  /** Who is signed in: their name, or their id when the lab doesn't know it. */
+  protected readonly userName = computed(() => {
     const id = this.identity().userId;
-    if (!id) {
-      return 'Nobody is signed in';
-    }
-    const name = LAB_USER_NAMES[id];
-    return `Signed in as ${name ? `${name} (${id})` : id}`;
+    return id ? (LAB_USER_NAMES[id] ?? id) : 'Signed out';
   });
+
+  protected readonly userTitle = computed(() =>
+    this.identity().userId ? `Signed in as ${this.userName()}` : 'Signed out'
+  );
+
+  protected readonly hydrated = signal(false);
+  protected readonly userMenuOpen = signal(false);
+  private readonly userMenu = viewChild(CpsMenuComponent);
+
+  /** Set as the menu opens, so it doesn't change while it closes. */
+  protected readonly userChoices = signal<{
+    header: string;
+    items: CpsMenuItem[];
+  }>({ header: '', items: [] });
 
   protected readonly settings = SHELL_SETTINGS;
 
@@ -366,11 +386,6 @@ export class ShellComponent {
       ? 'What telemetry records, in plain words.'
       : "Every control, by the library's API."
   );
-
-  protected readonly demoUser = computed(() => {
-    const id = this.identity().userId;
-    return id ? (LAB_USER_NAMES[id] ?? id) : 'signed out';
-  });
 
   protected readonly current = computed(() => this.page()?.label ?? '');
 
@@ -435,6 +450,7 @@ export class ShellComponent {
     // In the browser only, like the wire's polling.
     afterNextRender(() => {
       // Hydrated: the page now answers clicks. The suite waits for this.
+      this.hydrated.set(true);
       this.document.documentElement.setAttribute('data-lab-ready', '');
       const timer = setInterval(
         () =>
@@ -460,9 +476,40 @@ export class ShellComponent {
     });
   }
 
-  /** Explore's demo user: Anna, or nobody. */
-  protected toggleDemoUser(): void {
-    this.sink.setUserId(this.identity().userId ? undefined : ANNA);
+  /** Offers whoever isn't signed in, and the page about it from elsewhere. */
+  protected toggleUserMenu(event: Event): void {
+    const current = this.identity().userId;
+    const items: CpsMenuItem[] = [ANNA, BEN]
+      .filter((id) => id !== current)
+      .map((id) => ({
+        title: `Sign in as ${LAB_USER_NAMES[id]}`,
+        icon: 'user',
+        action: () => this.setUser(id)
+      }));
+    if (current) {
+      items.push({
+        title: 'Sign out',
+        icon: 'logout',
+        action: () => this.setUser(undefined)
+      });
+    }
+    if (this.path() !== 'identity') {
+      items.push({
+        title: 'More on Identity',
+        icon: 'info-circle',
+        // Not the item's own url, which would drop the settings in the address.
+        action: () =>
+          this.router.navigate(['/identity'], {
+            queryParamsHandling: 'preserve'
+          })
+      });
+    }
+    this.userChoices.set({ header: this.userTitle(), items });
+    this.userMenu()?.toggle(event);
+  }
+
+  private setUser(userId: string | undefined): void {
+    this.sink.setUserId(userId);
     this.identity.set({
       sessionId: this.sink.getSessionId(),
       userId: this.sink.getUserId()

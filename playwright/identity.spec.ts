@@ -31,7 +31,7 @@ test('after signing in, events carry the user and signedIn: true', async ({
   const events = await backend.rumUntil((e) => tracked(e).length > 0);
   expect(tracked(events)[0].user.userId).toBe(ANNA);
   expect(tracked(events)[0].metadata.signedIn).toBe(true);
-  await expect(page.locator('.lab-header')).toContainText('Signed in');
+  await expect(page.locator('.lab-header')).toContainText('Anna');
 });
 
 test('signing in as someone else moves the next events to them', async ({
@@ -72,18 +72,90 @@ for (const signOut of ['Sign out (undefined)', "Sign out ('')"]) {
   });
 }
 
-test('the header shows who is signed in, from any page, and is no link', async ({
-  page
+test('the header says who is signed in, and signs others in and out, without leaving the page', async ({
+  page,
+  backend
 }) => {
   await navigate(page, 'BI events');
   const user = page.locator('.lab-header .lab-user');
-  await expect(user).toHaveText('Signed in');
-  await user.hover();
-  await expect(page.locator('.cps-tooltip-content')).toHaveText(
-    `Signed in as Anna (${ANNA})`
+  const items = page.getByRole('menuitem');
+  await expect(user).toHaveText('Anna');
+  await expect(user).toHaveAccessibleName('Signed in as Anna');
+
+  await user.click();
+  await expect(user).toHaveAttribute('aria-expanded', 'true');
+  await expect(items).toHaveText([
+    'Sign in as Ben',
+    'Sign out',
+    'More on Identity'
+  ]);
+  await items.getByText('Sign in as Ben').click();
+  await expect(user).toHaveText('Ben');
+  await expect(user).toHaveAttribute('aria-expanded', 'false');
+  await press(page, 'Track a click');
+  const events = await backend.rumUntil((e) => tracked(e).length > 0);
+  expect(tracked(events)[0].user.userId).toBe(BEN);
+
+  await user.click();
+  await items.getByText('Sign out').click();
+  await expect(user).toHaveText('Signed out');
+  await expect(page.locator('.lab-status')).not.toContainText(BEN);
+  await expect(page.getByRole('main').locator('h1')).toHaveText('BI events');
+
+  // Settings, which has no nav, too; and from the keyboard.
+  await navigate(page, 'Settings');
+  await user.focus();
+  await page.keyboard.press('Enter');
+  await expect(items).toHaveText([
+    'Sign in as Anna',
+    'Sign in as Ben',
+    'More on Identity'
+  ]);
+  await page.keyboard.press('Escape');
+  await expect(items).toHaveCount(0);
+  await expect(user).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(user).toHaveText('Anna');
+  await expect(page.getByRole('main').locator('h1').first()).toHaveText(
+    'Settings'
   );
-  // A status, not a link; the run's chips beside it are links into Settings.
+});
+
+test("on the narrowest phone, the Workbench's header still signs in and out, and opens the Event Inspector", async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const user = page.locator('.lab-header .lab-user');
+  await expect(user).toBeInViewport({ ratio: 1 });
+  await user.click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(user).toHaveAccessibleName('Signed out');
+
+  const inspector = page
+    .locator('.lab-header')
+    .getByRole('button', { name: 'Event Inspector' });
+  await expect(inspector).toBeInViewport({ ratio: 1 });
+  await inspector.click();
+  await expect(page.locator('uwt-inspector')).toBeVisible();
+});
+
+test("the header's menu leads to Identity, keeping the settings in the address", async ({
+  page
+}) => {
+  const user = page.locator('.lab-header .lab-user');
+  const more = page.getByRole('menuitem', { name: 'More on Identity' });
+  await openLab(page, 'explore', { scenarios: { maxSteps: 7 } });
+  await user.click();
+  await more.click();
+  await expect(page.getByRole('main').locator('h1')).toHaveText('Identity');
+  expect(new URL(page.url()).search).toBe('?scenarios.maxSteps=7');
+
+  // Already there, it isn't offered.
+  await user.click();
   await expect(
-    page.locator('.lab-header').getByRole('link', { name: /Signed (in|out)/ })
-  ).toHaveCount(0);
+    page.getByRole('menuitem', { name: 'Sign in as Anna' })
+  ).toBeVisible();
+  await expect(more).toHaveCount(0);
 });

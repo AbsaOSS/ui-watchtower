@@ -181,6 +181,26 @@ test('on the narrowest phone, the header and Run settings stay on the screen', a
   ).toBeLessThanOrEqual(320);
 });
 
+test('the header fits its width, from a phone up, in both areas', async ({
+  page
+}) => {
+  for (const path of ['explore', 'bi']) {
+    await openLab(page, path);
+    for (const width of [320, 360, 390, 480, 540, 600, 660, 700, 800, 1200]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect
+        .poll(
+          () =>
+            page
+              .locator('.lab-header')
+              .evaluate((el) => el.scrollWidth - el.clientWidth),
+          { message: `${path} at ${width}px` }
+        )
+        .toBe(0);
+    }
+  }
+});
+
 test('with the custom destination, what the page sent is ticked once its sink has it', async ({
   page
 }) => {

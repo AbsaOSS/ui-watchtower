@@ -138,8 +138,7 @@ examples in plain words, **What was sent**, as readable cards followed until
 the mock backend has them, with their raw JSON a click away, and the code an
 app writes for the same. Some also **Try a setting**: one switch, applied with
 a reload, as Settings applies its changes. Explore has no run chips: a banner
-says when the run isn't the lab's default, with **Reset to defaults**. The
-nav's **Demo user** signs Anna in and out.
+says when the run isn't the lab's default, with **Reset to defaults**.
 
 The **Workbench** has every control, one page per concern, in three groups.
 **Library**: **Scenarios**, **BI
@@ -202,8 +201,10 @@ where the broker is set differently for the next one, its chip says so:
 pane, the chips fold behind **Run settings**, and the page list behind
 **Pages**.
 The header's **Event Inspector** button opens the inspector, and closes it again.
-The header's **Signed in** or **Signed out** only shows the state:
-**Identity**, Explore's demo user and the fragments sign in and out.
+The header also says who is signed in, or **Signed out**: its menu signs in as
+Anna or Ben, or out, on any page, and leads to **Identity**. The fragments sign
+in and out too. On a phone it is an icon, as is the Workbench's **Event
+Inspector** button, beside **Run settings**.
 
 Options, read once at startup like an app's configuration, and kept in the
 address from the start page and through the page links, so a reload keeps

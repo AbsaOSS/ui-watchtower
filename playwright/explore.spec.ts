@@ -212,11 +212,15 @@ test('Apps inside apps: the embedded app’s events are marked as its own', asyn
   );
 });
 
-test('the demo user signs in, and what is sent says who', async ({ page }) => {
+test('signed in from the header, on a phone too, what is sent says who', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await openLab(page, 'explore/feature-use');
-  const nav = page.locator('.lab-nav');
-  await nav.getByRole('button', { name: 'Sign in as Anna' }).click();
-  await expect(nav).toContainText('Demo user: Anna');
+  const user = page.locator('.lab-header .lab-user');
+  await user.click();
+  await page.getByRole('menuitem', { name: 'Sign in as Anna' }).click();
+  await expect(user).toHaveAccessibleName('Signed in as Anna');
   await press(page, 'Change the theme');
   await expect(cards(page).first()).toContainText('user: Anna');
 });
