@@ -112,7 +112,8 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
       <button
         type="button"
         class="lab-header-button"
-        (click)="inspector.open()">
+        [attr.aria-pressed]="inspector.isOpen()"
+        (click)="inspector.isOpen() ? inspector.close() : inspector.open()">
         Event Inspector
       </button>
       <button

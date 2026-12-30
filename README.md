@@ -201,6 +201,7 @@ where the broker is set differently for the next one, its chip says so:
 `broker: ok → null after reload`. On a narrow screen, or beside a docked
 pane, the chips fold behind **Run settings**, and the page list behind
 **Pages**.
+The header's **Event Inspector** button opens the inspector, and closes it again.
 The header's **Signed in** or **Signed out** only shows the state:
 **Identity**, Explore's demo user and the fragments sign in and out.
 

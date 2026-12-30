@@ -42,6 +42,38 @@ test('opens from the header as a dialog, with the mark and the transparency slid
   expect(title.x - header.x).toBeLessThan(header.width / 4);
 });
 
+for (const where of ['Dialog', 'Right pane', 'Separate window']) {
+  test(`${where}: the header's button closes it, and opens it there again`, async ({
+    page
+  }) => {
+    const button = page.locator('.lab-header-button');
+    const separate = where === 'Separate window';
+    const shown = page.locator('uwt-inspector');
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+
+    const popup = separate ? page.waitForEvent('popup') : undefined;
+    await press(page, where);
+    const window = await popup;
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await expect(shown).toHaveCount(0);
+    if (window) {
+      await expect.poll(() => window.isClosed()).toBe(true);
+    }
+
+    const again = separate ? page.waitForEvent('popup') : undefined;
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    if (separate) {
+      expect((await again)!.isClosed()).toBe(false);
+    } else {
+      await expect(shown).toBeVisible();
+    }
+  });
+}
+
 test("Escape closes the dialog from inside it, and leaves it open for the app's own", async ({
   page
 }) => {
