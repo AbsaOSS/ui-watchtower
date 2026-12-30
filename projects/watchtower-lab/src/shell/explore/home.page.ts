@@ -11,7 +11,8 @@ import { EXPLORE_GROUPS, EXPLORE_PAGES } from '../shell.config';
     <section class="lab-page lab-explore-home">
       <div class="lab-hero">
         <!-- assets/logo/logo-mark.svg, drawn here so that its parts can move,
-          with a lower lid, for the whole eye it opens as. -->
+          with a lower lid, for the whole eye it opens as, and copies of its
+          arc, for the waves the tower sends. -->
         <svg class="lab-emblem" viewBox="0 0 256 256" aria-hidden="true">
           <defs>
             <linearGradient
@@ -27,6 +28,13 @@ import { EXPLORE_GROUPS, EXPLORE_PAGES } from '../shell.config';
             </linearGradient>
           </defs>
           <circle cx="128" cy="128" r="128" fill="url(#lab-emblem-disc)" />
+          <g stroke="#ffb57b">
+            @for (wave of [1, 2, 3]; track wave) {
+              <path
+                class="lab-emblem__wave"
+                d="M99.63 75.84A36 36 0 0 1 156.37 75.84" />
+            }
+          </g>
           <g class="lab-emblem__eye">
             <g class="lab-emblem__blink">
               <circle fill="#ffb57b" cx="128" cy="98" r="12" />

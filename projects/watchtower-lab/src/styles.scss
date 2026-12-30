@@ -1757,7 +1757,8 @@ html.lab-insets {
 
 // Home's logo. As the page opens, a whole eye blinks, opens as the logo's
 // half one while it rises to its place, and the tower appears under it, level
-// by level. Its styles at rest are the finished logo, for less motion too.
+// by level. Its top then sends a few waves, as telemetry is sent. Its styles
+// at rest are the finished logo, for less motion too.
 .lab-emblem {
   flex: none;
   width: 8rem;
@@ -1771,12 +1772,14 @@ html.lab-insets {
 }
 
 .lab-emblem__eye,
-.lab-emblem__blink {
+.lab-emblem__blink,
+.lab-emblem__wave {
   // The pupil's centre.
   transform-origin: 128px 98px;
 }
 
-.lab-emblem__lower-lid {
+.lab-emblem__lower-lid,
+.lab-emblem__wave {
   opacity: 0;
 }
 
@@ -1807,6 +1810,17 @@ html.lab-insets {
     @for $i from 1 through 4 {
       &:nth-of-type(#{$i}) {
         animation-delay: #{1.75s + ($i - 1) * 0.18s};
+      }
+    }
+  }
+
+  // All done in under 5 seconds: longer would need a way to pause it.
+  .lab-emblem__wave {
+    animation: lab-emblem-wave 1.2s linear;
+
+    @for $i from 1 through 3 {
+      &:nth-of-type(#{$i}) {
+        animation-delay: #{2.7s + ($i - 1) * 0.4s};
       }
     }
   }
@@ -1873,6 +1887,24 @@ html.lab-insets {
   from {
     opacity: 0;
     transform: translateY(-14px) scaleX(0.5);
+  }
+}
+
+// From the logo's arc outwards, its line thinner as it scales up.
+@keyframes lab-emblem-wave {
+  from {
+    opacity: 1;
+    stroke-width: 9px;
+  }
+
+  60% {
+    opacity: 0.7;
+  }
+
+  to {
+    opacity: 0;
+    stroke-width: 3px;
+    transform: scale(2.3);
   }
 }
 

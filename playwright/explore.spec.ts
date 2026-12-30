@@ -45,24 +45,36 @@ test('the area switch leads to the same subject in the other area, without a rel
   );
 });
 
-test("Home's logo blinks, then builds its tower level by level, and ends as the logo", async ({
+test("Home's logo blinks, builds its tower level by level, then sends waves from its top, and ends as the logo", async ({
   page
 }) => {
   await openLab(page, 'explore');
   const logo = page.locator('.lab-emblem');
-  const levels = await logo.evaluate(async (svg) => {
+  const { length, levels, waves } = await logo.evaluate(async (svg) => {
     const animations = svg.getAnimations({ subtree: true });
     await Promise.all(animations.map((animation) => animation.finished));
-    return [...svg.querySelectorAll('.lab-emblem__level')].map((level) => ({
-      delay: parseFloat(getComputedStyle(level).animationDelay),
-      opacity: getComputedStyle(level).opacity
-    }));
+    const parts = (selector: string) =>
+      [...svg.querySelectorAll(selector)].map((part) => ({
+        delay: parseFloat(getComputedStyle(part).animationDelay),
+        opacity: getComputedStyle(part).opacity
+      }));
+    return {
+      length: Math.max(
+        ...animations.map((animation) =>
+          Number(animation.effect?.getComputedTiming().endTime)
+        )
+      ),
+      levels: parts('.lab-emblem__level'),
+      waves: parts('.lab-emblem__wave')
+    };
   });
-  const delays = levels.map((level) => level.delay);
-  expect(delays).toHaveLength(4);
+  expect(levels.map((level) => level.opacity)).toEqual(['1', '1', '1', '1']);
+  expect(waves.map((wave) => wave.opacity)).toEqual(['0', '0', '0']);
+  const delays = [...levels, ...waves].map((part) => part.delay);
   expect(delays[0]).toBeGreaterThan(0);
   expect(delays).toEqual([...new Set(delays)].sort((a, b) => a - b));
-  expect(levels.every((level) => level.opacity === '1')).toBe(true);
+  // Longer, and it would need a way to pause it (WCAG 2.2.2).
+  expect(length).toBeLessThan(5000);
   await expect(logo.locator('.lab-emblem__lower-lid')).toHaveCSS(
     'opacity',
     '0'
@@ -89,7 +101,7 @@ test("with less motion asked for, Home's logo is there at once, still", async ({
     await page.request.get('/assets/logo/logo-mark.svg')
   ).text();
   const shapes = await logo
-    .locator('path:not(.lab-emblem__lower-lid)')
+    .locator('path:not(.lab-emblem__lower-lid, .lab-emblem__wave)')
     .evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
   expect(shapes).toEqual([...file.matchAll(/ d="([^"]+)"/g)].map((m) => m[1]));
 });
