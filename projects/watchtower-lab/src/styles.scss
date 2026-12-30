@@ -1726,7 +1726,12 @@ html.lab-insets {
   color: var(--cps-color-success-darken2);
 }
 
-// Explore's start page: how an event travels, and the topics.
+// Explore's start page: how an event travels, and the topics, by group.
+.lab-explore-home h2 {
+  margin: 0.5rem 0 0;
+  font-size: 1.25rem;
+}
+
 .lab-pipeline {
   display: flex;
   flex-wrap: wrap;

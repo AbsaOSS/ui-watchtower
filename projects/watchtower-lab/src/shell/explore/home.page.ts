@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { EXPLORE_PAGES } from '../shell.config';
+import { EXPLORE_GROUPS, EXPLORE_PAGES } from '../shell.config';
 
 /** Explore's start page: what the lab shows, and its topics. */
 @Component({
@@ -21,19 +21,22 @@ import { EXPLORE_PAGES } from '../shell.config';
         <li>AWS CloudWatch RUM receives it</li>
         <li>Your dashboards and queries</li>
       </ol>
-      <ul class="lab-topics">
-        @for (topic of topics; track topic.path) {
-          <li>
-            <a
-              class="lab-topic-link"
-              [routerLink]="'/' + topic.path"
-              queryParamsHandling="preserve">
-              <strong>{{ topic.label }}</strong>
-              <span>{{ topic.question }}</span>
-            </a>
-          </li>
-        }
-      </ul>
+      @for (group of groups; track group.name) {
+        <h2>{{ group.name }}</h2>
+        <ul class="lab-topics">
+          @for (topic of group.topics; track topic.path) {
+            <li>
+              <a
+                class="lab-topic-link"
+                [routerLink]="'/' + topic.path"
+                queryParamsHandling="preserve">
+                <strong>{{ topic.short ?? topic.label }}</strong>
+                <span>{{ topic.question }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      }
       <p>
         To watch every event as it is sent, open the Event Inspector from the
         header: the same panel an app can add for its developers. The Workbench
@@ -43,5 +46,8 @@ import { EXPLORE_PAGES } from '../shell.config';
   `
 })
 export class ExploreHomePage {
-  protected readonly topics = EXPLORE_PAGES.filter((page) => page.question);
+  protected readonly groups = EXPLORE_GROUPS.map((name) => ({
+    name,
+    topics: EXPLORE_PAGES.filter((page) => page.group === name)
+  }));
 }

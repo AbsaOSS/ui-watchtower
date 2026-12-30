@@ -67,7 +67,7 @@ const CODE = `provideUwtTelemetry(
           <cps-button label="Save the profile" (clicked)="save()" />
         </div>
         <p>
-          It is sent as a feature-use event with these details, and as a log
+          It is sent as a feature-usage event with these details, and as a log
           line that mentions the email. A name looks like any other text, so the
           library can't spot it: leave it out, or list its key, as the code
           below does.

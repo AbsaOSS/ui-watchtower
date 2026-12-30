@@ -13,7 +13,7 @@ const PAGES = [
   'wire',
   'explore',
   'explore/feature-health',
-  'explore/feature-use',
+  'explore/feature-usage',
   'explore/feature-logs',
   'explore/personal-data',
   'explore/when-rum-fails',

@@ -42,13 +42,63 @@ test('the area switch leads to the same subject in the other area, without a rel
   );
 });
 
+test('scenarios, BI events and logs have a section of their own, in both areas', async ({
+  page
+}) => {
+  await openLab(page, 'explore');
+  const section = (name: string) =>
+    page
+      .getByRole('navigation', { name: 'Lab pages' })
+      .getByRole('list', { name, exact: true })
+      .getByRole('link');
+  const features = ['Health', 'Usage', 'Logs'];
+  const others = ['Personal data', 'When RUM fails', 'Apps inside apps'];
+  await expect(section('Your features')).toHaveText(features);
+  await expect(section('Good to know')).toHaveText(others);
+
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { level: 2 })).toHaveText([
+    'Your features',
+    'Good to know'
+  ]);
+  const topics = main.locator('.lab-topics');
+  await expect(topics.nth(0).locator('strong')).toHaveText(features);
+  await expect(topics.nth(1).locator('strong')).toHaveText(others);
+
+  await page
+    .getByRole('group', { name: 'Lab area' })
+    .getByRole('link', { name: 'Workbench' })
+    .click();
+  await expect(section('Telemetry')).toHaveText([
+    'Scenarios',
+    'BI events',
+    'Logging'
+  ]);
+  await expect(section('Common')).toHaveText([
+    'Identity',
+    'Privacy',
+    'Lifecycle'
+  ]);
+  await expect(section('Embedded apps')).toHaveText(['Iframe', 'Web Fragment']);
+});
+
 test('the nav marks only the open page, not Start here above it', async ({
   page
 }) => {
   await openLab(page, 'explore/feature-health');
   await expect(page.locator('.lab-nav li a[aria-current="page"]')).toHaveText([
-    'Feature health'
+    'Health'
   ]);
+});
+
+test('away from its section, a feature page has its full name', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await openLab(page, 'explore/feature-usage');
+  await expect(page).toHaveTitle('Feature usage · Watchtower Lab');
+  await expect(page.locator('h1')).toHaveText('Feature usage');
+  await expect(page.locator('.lab-nav__toggle')).toContainText('Feature usage');
 });
 
 test('Feature health: each ending shows as a card, followed until RUM has it', async ({
@@ -81,11 +131,11 @@ test('Feature health: each ending shows as a card, followed until RUM has it', a
   expect(statuses).toEqual(['abandoned', 'abandoned', 'success']);
 });
 
-test('Feature use: a double-click is counted once, or twice with the setting off', async ({
+test('Feature usage: a double-click is counted once, or twice with the setting off', async ({
   page,
   backend
 }) => {
-  await openLab(page, 'explore/feature-use');
+  await openLab(page, 'explore/feature-usage');
   await press(page, 'Double-click it');
   await expect(cards(page)).toHaveCount(1);
   await expect(cards(page).first()).toContainText('✓ Received by RUM', {
@@ -195,7 +245,7 @@ test('When RUM fails: the app carries on, and the banner leads back to the defau
 });
 
 test('a run off the defaults says so in Explore', async ({ page }) => {
-  await openLab(page, 'explore/feature-use?destination=noop');
+  await openLab(page, 'explore/feature-usage?destination=noop');
   await expect(page.locator('.lab-run-banner')).toContainText(
     'destination: noop'
   );
@@ -234,7 +284,7 @@ test('signed in from the header, on a phone too, what is sent says who', async (
   page
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await openLab(page, 'explore/feature-use');
+  await openLab(page, 'explore/feature-usage');
   const user = page.locator('.lab-header .lab-user');
   await user.click();
   await page.getByRole('menuitem', { name: 'Sign in as Anna' }).click();

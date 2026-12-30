@@ -45,13 +45,26 @@ import { LabRumCredentialsProvider } from '../lab/lab-rum-credentials.provider';
 
 export { LAB_OPTIONS };
 
-/** The Workbench's nav groups, in order. */
-export const SHELL_GROUPS = ['Library', 'Embedded apps', 'Tools'] as const;
+/**
+ * The Workbench's nav groups, in order: first the three kinds of telemetry,
+ * then what they have in common.
+ */
+export const SHELL_GROUPS = [
+  'Telemetry',
+  'Common',
+  'Embedded apps',
+  'Tools'
+] as const;
+
+/** Explore's groups, in order: the same three kinds first. */
+export const EXPLORE_GROUPS = ['Your features', 'Good to know'] as const;
 
 /** A lab page, in either area. */
 export interface LabPage {
   path: string;
   label: string;
+  /** Its label under its group's name, when that says the rest. */
+  short?: string;
   load: NonNullable<Route['loadComponent']>;
   /** The other area's page on the same subject: where the area switch leads. */
   counterpart: string;
@@ -64,42 +77,42 @@ export const SHELL_PAGES: (LabPage & {
   {
     path: 'scenarios',
     counterpart: 'explore/feature-health',
-    group: 'Library',
+    group: 'Telemetry',
     label: 'Scenarios',
     load: () => import('./pages/scenarios.page').then((m) => m.ScenariosPage)
   },
   {
     path: 'bi',
-    counterpart: 'explore/feature-use',
-    group: 'Library',
+    counterpart: 'explore/feature-usage',
+    group: 'Telemetry',
     label: 'BI events',
     load: () => import('./pages/bi.page').then((m) => m.BIPage)
   },
   {
     path: 'logging',
     counterpart: 'explore/feature-logs',
-    group: 'Library',
+    group: 'Telemetry',
     label: 'Logging',
     load: () => import('./pages/logging.page').then((m) => m.LoggingPage)
   },
   {
     path: 'identity',
     counterpart: 'explore',
-    group: 'Library',
+    group: 'Common',
     label: 'Identity',
     load: () => import('./pages/identity.page').then((m) => m.IdentityPage)
   },
   {
     path: 'privacy',
     counterpart: 'explore/personal-data',
-    group: 'Library',
+    group: 'Common',
     label: 'Privacy',
     load: () => import('./pages/privacy.page').then((m) => m.PrivacyPage)
   },
   {
     path: 'lifecycle',
     counterpart: 'explore',
-    group: 'Library',
+    group: 'Common',
     label: 'Lifecycle',
     load: () => import('./pages/lifecycle.page').then((m) => m.LifecyclePage)
   },
@@ -135,10 +148,14 @@ export const SHELL_PAGES: (LabPage & {
 ];
 
 /**
- * Explore: a few topics, each answering a question people ask before or
- * while adding telemetry, in plain words. The Workbench has the rest.
+ * Explore: its start page, then a few topics, each answering a question
+ * people ask before or while adding telemetry, in plain words. The Workbench
+ * has the rest.
  */
-export const EXPLORE_PAGES: (LabPage & { question?: string })[] = [
+export const EXPLORE_PAGES: (LabPage & {
+  group?: (typeof EXPLORE_GROUPS)[number];
+  question?: string;
+})[] = [
   {
     path: 'explore',
     counterpart: 'scenarios',
@@ -148,15 +165,19 @@ export const EXPLORE_PAGES: (LabPage & { question?: string })[] = [
   {
     path: 'explore/feature-health',
     counterpart: 'scenarios',
+    group: 'Your features',
     label: 'Feature health',
+    short: 'Health',
     question: 'Does it work, and how fast?',
     load: () =>
       import('./explore/feature-health.page').then((m) => m.FeatureHealthPage)
   },
   {
-    path: 'explore/feature-use',
+    path: 'explore/feature-usage',
     counterpart: 'bi',
-    label: 'Feature use',
+    group: 'Your features',
+    label: 'Feature usage',
+    short: 'Usage',
     question: 'What do people use, and how often?',
     load: () =>
       import('./explore/feature-use.page').then((m) => m.FeatureUsePage)
@@ -164,13 +185,16 @@ export const EXPLORE_PAGES: (LabPage & { question?: string })[] = [
   {
     path: 'explore/feature-logs',
     counterpart: 'logging',
+    group: 'Your features',
     label: 'Feature logs',
+    short: 'Logs',
     question: 'What happened, and where is it recorded?',
     load: () => import('./explore/logs.page').then((m) => m.LogsPage)
   },
   {
     path: 'explore/personal-data',
     counterpart: 'privacy',
+    group: 'Good to know',
     label: 'Personal data',
     question: 'Does personal data stay out of what is sent?',
     load: () =>
@@ -179,6 +203,7 @@ export const EXPLORE_PAGES: (LabPage & { question?: string })[] = [
   {
     path: 'explore/when-rum-fails',
     counterpart: 'settings/rum-broker',
+    group: 'Good to know',
     label: 'When RUM fails',
     question: 'What happens to the app when RUM is down?',
     load: () => import('./explore/rum-fails.page').then((m) => m.RumFailsPage)
@@ -186,6 +211,7 @@ export const EXPLORE_PAGES: (LabPage & { question?: string })[] = [
   {
     path: 'explore/apps-inside-apps',
     counterpart: 'iframe',
+    group: 'Good to know',
     label: 'Apps inside apps',
     question: 'How does an embedded app report through the page around it?',
     load: () => import('./explore/embedded.page').then((m) => m.EmbeddedPage)

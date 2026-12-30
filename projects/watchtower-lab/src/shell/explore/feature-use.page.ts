@@ -20,8 +20,8 @@ const CODE = `inject(UwtBITelemetryService).track('theme_changed', { theme: 'dar
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <lab-topic
-      title="Feature use"
-      lead="A feature-use event — a BI event, in the library — counts something people do, such as changing the theme, with a few details about it."
+      title="Feature usage"
+      lead="A feature-usage event — a BI event, in the library — counts something people do, such as changing the theme, with a few details about it."
       [workbench]="{ path: 'bi', label: 'BI events' }"
       [match]="match"
       [code]="code">

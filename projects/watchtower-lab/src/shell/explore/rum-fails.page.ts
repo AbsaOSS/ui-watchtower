@@ -85,7 +85,7 @@ class AppRumCredentialsProvider implements UwtRumCredentialsProvider {
       <div class="lab-card">
         <h2>Use the app</h2>
         <p>
-          A checkout and a feature-use event: see whether they reach RUM, and
+          A checkout and a feature-usage event: see whether they reach RUM, and
           that the page carries on either way.
         </p>
         <div class="lab-actions">

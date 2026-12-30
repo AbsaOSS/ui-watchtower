@@ -38,6 +38,7 @@ import { LabRunBannerComponent } from '../lab/lab-run-banner.component';
 import { ANNA, BEN, LAB_USER_NAMES } from '../lab/lab-users';
 import { labTelemetriesLabel, LabWire } from '../lab/lab-wire.service';
 import {
+  EXPLORE_GROUPS,
   EXPLORE_PAGES,
   LAB_OPTIONS,
   SHELL_GROUPS,
@@ -236,11 +237,25 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
                 >
               </div>
               <p class="lab-area__about">{{ areaAbout() }}</p>
+              @if (area() === 'explore') {
+                <ul>
+                  <li>
+                    <a
+                      [routerLink]="start.path"
+                      queryParamsHandling="preserve"
+                      routerLinkActive="active"
+                      [routerLinkActiveOptions]="{ exact: true }"
+                      ariaCurrentWhenActive="page"
+                      >{{ start.label }}</a
+                    >
+                  </li>
+                </ul>
+              }
               @for (group of groups(); track group.name) {
-                <p class="lab-nav__group" [id]="'lab-nav-' + group.name">
+                <p class="lab-nav__group" [id]="'lab-nav-group-' + $index">
                   {{ group.name }}
                 </p>
-                <ul [attr.aria-labelledby]="'lab-nav-' + group.name">
+                <ul [attr.aria-labelledby]="'lab-nav-group-' + $index">
                   @for (page of group.pages; track page.path) {
                     <li>
                       <a
@@ -249,7 +264,7 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
                         routerLinkActive="active"
                         [routerLinkActiveOptions]="{ exact: true }"
                         ariaCurrentWhenActive="page"
-                        >{{ page.label }}
+                        >{{ page.short ?? page.label }}
                         @if (
                           page.path === 'scenarios' &&
                           live.phase() === 'running'
@@ -323,7 +338,13 @@ export class ShellComponent {
     pages: SHELL_PAGES.filter((page) => page.group === name)
   }));
 
-  private readonly exploreGroups = [{ name: 'Topics', pages: EXPLORE_PAGES }];
+  /** Explore's start page, above its groups. */
+  protected readonly start = EXPLORE_PAGES[0];
+
+  private readonly exploreGroups = EXPLORE_GROUPS.map((name) => ({
+    name,
+    pages: EXPLORE_PAGES.filter((page) => page.group === name)
+  }));
 
   protected readonly groups = computed(() =>
     this.area() === 'explore' ? this.exploreGroups : this.workbenchGroups

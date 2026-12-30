@@ -129,24 +129,26 @@ session, the settings and what was sent carry over. `/` opens the area used
 last, and **Explore** on a first visit.
 
 **Explore** is for people who want to see what telemetry records: app
-developers, product owners, analysts, testers and new contributors. Its
-**Start here** page shows how an event travels, then one page per question:
-**Feature health** (scenarios), **Feature use** (BI events), **Feature logs**,
-**Personal data** (redaction), **When RUM fails** (the mock broker's answers)
-and **Apps inside apps** (the embedded app, in an iframe). Each has a few
-examples in plain words, **What was sent**, as readable cards followed until
-the mock backend has them, with their raw JSON a click away, and the code an
-app writes for the same. Some also **Try a setting**: one switch, applied with
-a reload, as Settings applies its changes. Explore has no run chips: a banner
-says when the run isn't the lab's default, with **Reset to defaults**.
+developers, product owners, analysts, testers and new contributors. Its **Start
+here** page shows how an event travels, then one page per question, in two
+groups. **Your features**, the library's three kinds of telemetry: **Health**
+(scenarios), **Usage** (BI events) and **Logs**. **Good to know**: **Personal
+data** (redaction), **When RUM fails** (the mock broker's answers) and **Apps
+inside apps** (the embedded app, in an iframe). Each has a few examples in
+plain words, **What was sent**, as readable cards followed until the mock
+backend has them, with their raw JSON a click away, and the code an app writes
+for the same. Some also **Try a setting**: one switch, applied with a reload,
+as Settings applies its changes. Explore has no run chips: a banner says when
+the run isn't the lab's default, with **Reset to defaults**.
 
-The **Workbench** has every control, one page per concern, in three groups.
-**Library**: **Scenarios**, **BI
-events**, **Logging**, **Identity**, **Privacy** and **Lifecycle**, each with
-a **Results** column beside its buttons — the page's own readout, and what
-it sent, ticked once the mock backend has it. **Embedded apps**: **Iframe**
-and **Web Fragment** (the same second app in a plain iframe, and
-as a [Web Fragment](https://web-fragments.dev) through the server's gateway,
+The **Workbench** has every control, one page per concern, in four groups.
+**Telemetry**, the same three kinds: **Scenarios**, **BI events** and
+**Logging**. **Common**, what they share: **Identity**, **Privacy** and
+**Lifecycle**. The pages of both have a **Results** column beside their
+buttons — the page's own readout, and what it sent, ticked once the mock
+backend has it. **Embedded apps**: **Iframe** and **Web Fragment** (the same
+second app in a plain iframe, and as a
+[Web Fragment](https://web-fragments.dev) through the server's gateway,
 each forwarding through the shell over the tab's own channel, with the
 shell's event namespace, and with the features the shell turns off turned off
 too). There, **Close with a scenario running** ends the second app while the
