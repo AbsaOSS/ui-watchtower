@@ -75,9 +75,44 @@ test("Home's logo blinks, builds its tower level by level, then sends waves from
   expect(delays).toEqual([...new Set(delays)].sort((a, b) => a - b));
   // Longer, and it would need a way to pause it (WCAG 2.2.2).
   expect(length).toBeLessThan(5000);
-  await expect(logo.locator('.lab-emblem__lower-lid')).toHaveCSS(
-    'opacity',
-    '0'
+  await expect(logo.locator('.lab-emblem__lower-lid')).toBeHidden();
+});
+
+test("Home's logo opens as an eye, whose lids meet, and the lower one becomes the tower's top level", async ({
+  page
+}) => {
+  await openLab(page, 'explore');
+  /** Both ends of a line on the screen, that long after the page opened. */
+  const ends = (selector: string, time: number) =>
+    page.locator('.lab-emblem').evaluate(
+      (svg, [part, at]) => {
+        for (const animation of svg.getAnimations({ subtree: true })) {
+          animation.pause();
+          animation.currentTime = Number(at);
+        }
+        const path = svg.querySelector<SVGPathElement>(String(part))!;
+        return [0, path.getTotalLength()].flatMap((length) => {
+          const point = path.getPointAtLength(length);
+          const { x, y } = new DOMPoint(point.x, point.y).matrixTransform(
+            path.getScreenCTM()!
+          );
+          return [Math.round(x), Math.round(y)];
+        });
+      },
+      [selector, time]
+    );
+  expect(await ends('.lab-emblem__lower-lid', 0)).toEqual(
+    await ends('.lab-emblem__upper-lid', 0)
+  );
+
+  const landed =
+    1000 *
+    (await page
+      .locator('.lab-emblem__level')
+      .first()
+      .evaluate((level) => parseFloat(getComputedStyle(level).animationDelay)));
+  expect(await ends('.lab-emblem__lower-lid', landed)).toEqual(
+    await ends('.lab-emblem__level', landed + 10)
   );
 });
 

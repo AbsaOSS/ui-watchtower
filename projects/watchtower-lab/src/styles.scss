@@ -1755,14 +1755,42 @@ html.lab-insets {
   }
 }
 
-// Home's logo. As the page opens, a whole eye blinks, opens as the logo's
-// half one while it rises to its place, and the tower appears under it, level
-// by level. Its top then sends a few waves, as telemetry is sent. Its styles
-// at rest are the finished logo, for less motion too.
+// Home's logo. As the page opens, an eye looks around and blinks, and its parts
+// become the logo's: the upper lid its arc, the lower one the tower's top
+// level, which the others follow. The arc then sends a few waves, as telemetry
+// is sent. Its styles at rest are the finished logo, for less motion too.
+//
+// The eye is drawn from three numbers, animated rather than its parts'
+// transforms or opacity: those give a part a layer of its own, which Chromium
+// blurs once it is scaled flat.
+
+// How far its lids are apart: 0 closed, 1 open.
+@property --lab-eye-open {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+
+// Where it looks: -1 to one side, 1 to the other.
+@property --lab-eye-look {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+// What it is: 1 the eye, 0 the logo.
+@property --lab-eye {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
 .lab-emblem {
+  --size: 8rem;
+
   flex: none;
-  width: 8rem;
-  height: 8rem;
+  width: var(--size);
+  height: var(--size);
 
   path {
     fill: none;
@@ -1771,14 +1799,51 @@ html.lab-insets {
   }
 }
 
-.lab-emblem__eye,
-.lab-emblem__blink,
+.lab-emblem__pupil {
+  transform: translate(
+      calc(var(--lab-eye-look) * 20px),
+      calc(var(--lab-eye) * 30px)
+    )
+    scale(
+      calc(1 + var(--lab-eye) * 0.3),
+      calc((1 + var(--lab-eye) * 0.3) * (0.45 + var(--lab-eye-open) * 0.55))
+    );
+}
+
+.lab-emblem__pupil,
 .lab-emblem__wave {
-  // The pupil's centre.
   transform-origin: 128px 98px;
 }
 
-.lab-emblem__lower-lid,
+.lab-emblem .lab-emblem__upper-lid,
+.lab-emblem .lab-emblem__lower-lid {
+  // As wide on the screen however the lid is scaled: 16 of the logo's 256.
+  stroke-width: calc(var(--size) / 16);
+  vector-effect: non-scaling-stroke;
+}
+
+// As the eye's, each lid is wider and higher than the logo's arc, and its ends
+// meet the other's. Never quite flat: a scale of 0 isn't drawn.
+.lab-emblem__upper-lid {
+  transform: translateY(calc(var(--lab-eye) * 52.16px))
+    scale(
+      calc(1 + var(--lab-eye) * 1.19),
+      calc((1 + var(--lab-eye) * 1.45) * (0.01 + var(--lab-eye-open) * 0.99))
+    );
+  transform-origin: 128px 75.84px;
+}
+
+// As the logo's, where the tower's top level is, and as flat.
+.lab-emblem__lower-lid {
+  transform: translateY(calc(11.84px - var(--lab-eye) * 4px))
+    scale(
+      calc(0.7755 + var(--lab-eye) * 1.4145),
+      calc(0.01 + var(--lab-eye) * var(--lab-eye-open) * 2.44)
+    );
+  transform-origin: 128px 120.16px;
+  visibility: hidden;
+}
+
 .lab-emblem__wave {
   opacity: 0;
 }
@@ -1788,29 +1853,26 @@ html.lab-insets {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .lab-emblem__eye {
-    animation: lab-emblem-rise 2s backwards;
-  }
-
-  .lab-emblem__blink {
-    animation: lab-emblem-blink 2s backwards;
-  }
-
-  .lab-emblem__upper-lid {
-    animation: lab-emblem-upper-lid 2s backwards;
+  .lab-emblem {
+    animation: lab-emblem-eye 2.2s backwards;
   }
 
   .lab-emblem__lower-lid {
-    animation: lab-emblem-lower-lid 2s backwards;
+    animation: lab-emblem-lower-lid 2.2s backwards;
   }
 
   .lab-emblem__level {
     animation: lab-emblem-level 0.4s ease-out backwards;
 
     @for $i from 1 through 4 {
-      &:nth-of-type(#{$i}) {
-        animation-delay: #{1.75s + ($i - 1) * 0.18s};
+      &:nth-last-of-type(#{5 - $i}) {
+        animation-delay: #{2.1s + ($i - 1) * 0.16s};
       }
+    }
+
+    // The lower lid, landed: there at once.
+    &:nth-last-of-type(4) {
+      animation-duration: 1ms;
     }
   }
 
@@ -1820,66 +1882,69 @@ html.lab-insets {
 
     @for $i from 1 through 3 {
       &:nth-of-type(#{$i}) {
-        animation-delay: #{2.7s + ($i - 1) * 0.4s};
+        animation-delay: #{2.9s + ($i - 1) * 0.4s};
       }
     }
   }
 }
 
-// In the middle of the disc, and larger, until the tower needs the room.
-@keyframes lab-emblem-rise {
+// It looks to one side, then, once it has blinked, to the other, and ahead.
+@keyframes lab-emblem-eye {
   0%,
-  68% {
-    transform: translateY(30px) scale(1.5);
+  12% {
+    --lab-eye: 1;
+    --lab-eye-look: 0;
+    --lab-eye-open: 1;
   }
 
-  92%,
+  20%,
+  32% {
+    --lab-eye: 1;
+    --lab-eye-look: -1;
+    --lab-eye-open: 1;
+  }
+
+  37%,
+  39% {
+    --lab-eye: 1;
+    --lab-eye-look: 0;
+    --lab-eye-open: 0;
+  }
+
+  46%,
+  58% {
+    --lab-eye: 1;
+    --lab-eye-look: 1;
+    --lab-eye-open: 1;
+  }
+
+  66%,
+  70% {
+    --lab-eye: 1;
+    --lab-eye-look: 0;
+    --lab-eye-open: 1;
+  }
+
+  95%,
   100% {
-    transform: none;
+    --lab-eye: 0;
+    --lab-eye-look: 0;
+    --lab-eye-open: 1;
   }
 }
 
-@keyframes lab-emblem-blink {
-  0%,
-  25%,
-  38%,
-  62%,
-  78%,
-  100% {
-    transform: none;
-  }
-
-  30%,
-  68% {
-    transform: scaleY(0.08);
-  }
-}
-
-// Down, to meet the lower lid at the corners of the eye.
-@keyframes lab-emblem-upper-lid {
-  0%,
-  68% {
-    transform: translateY(14px);
-  }
-
-  84%,
-  100% {
-    transform: none;
-  }
-}
-
-// Gone while the eye is closed.
+// It takes the level's colour on its way there.
 @keyframes lab-emblem-lower-lid {
   0%,
-  68% {
-    opacity: 1;
-    transform: translateY(-14px);
+  70% {
+    stroke: #ffb57b;
+    visibility: visible;
   }
 
-  68.1%,
+  95%,
   100% {
-    opacity: 0;
-    transform: translateY(-14px);
+    stroke: #f52d28;
+    visibility: visible;
   }
 }
 

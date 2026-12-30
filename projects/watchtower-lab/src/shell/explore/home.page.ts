@@ -35,19 +35,20 @@ import { EXPLORE_GROUPS, EXPLORE_PAGES } from '../shell.config';
                 d="M99.63 75.84A36 36 0 0 1 156.37 75.84" />
             }
           </g>
-          <g class="lab-emblem__eye">
-            <g class="lab-emblem__blink">
-              <circle fill="#ffb57b" cx="128" cy="98" r="12" />
-              <path
-                class="lab-emblem__upper-lid"
-                stroke="#ffb57b"
-                d="M99.63 75.84A36 36 0 0 1 156.37 75.84" />
-              <path
-                class="lab-emblem__lower-lid"
-                stroke="#ffb57b"
-                d="M99.63 120.16A36 36 0 0 0 156.37 120.16" />
-            </g>
-          </g>
+          <circle
+            class="lab-emblem__pupil"
+            fill="#ffb57b"
+            cx="128"
+            cy="98"
+            r="12" />
+          <path
+            class="lab-emblem__upper-lid"
+            stroke="#ffb57b"
+            d="M99.63 75.84A36 36 0 0 1 156.37 75.84" />
+          <path
+            class="lab-emblem__lower-lid"
+            stroke="#ffb57b"
+            d="M99.63 120.16A36 36 0 0 0 156.37 120.16" />
           <path class="lab-emblem__level" stroke="#f52d28" d="M106 132H150" />
           <path class="lab-emblem__level" stroke="#fa551e" d="M95 154H161" />
           <path class="lab-emblem__level" stroke="#ff780f" d="M84 176H172" />
