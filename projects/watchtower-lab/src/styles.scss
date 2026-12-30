@@ -1982,10 +1982,11 @@ html.lab-insets {
   }
 }
 
+// In its own place, growing wider: sliding down, it would cover the one above.
 @keyframes lab-emblem-level {
   from {
     opacity: 0;
-    transform: translateY(-14px) scaleX(0.5);
+    transform: scaleX(0.7);
   }
 }
 

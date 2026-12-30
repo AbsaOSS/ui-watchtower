@@ -117,6 +117,40 @@ test("Home's logo opens as an eye, whose lids meet, and the lower one becomes th
   );
 });
 
+test("the levels of Home's tower never overlap as they appear", async ({
+  page
+}) => {
+  await openLab(page, 'explore');
+  const gaps = await page.locator('.lab-emblem').evaluate((svg) => {
+    const animations = svg.getAnimations({ subtree: true });
+    const levels = [
+      ...svg.querySelectorAll<SVGPathElement>('.lab-emblem__level')
+    ];
+    /** The top and the bottom of a level on the screen. */
+    const edges = (level: SVGPathElement) => {
+      const { x, y } = level.getPointAtLength(0);
+      const matrix = level.getScreenCTM()!;
+      const middle = new DOMPoint(x, y).matrixTransform(matrix).y;
+      const half =
+        (parseFloat(getComputedStyle(level).strokeWidth) * matrix.d) / 2;
+      return { top: middle - half, bottom: middle + half };
+    };
+    // Between each level, from its start on, and the one above it.
+    return levels.slice(1).flatMap((level, i) => {
+      const start = 1000 * parseFloat(getComputedStyle(level).animationDelay);
+      return [0, 100, 200, 300, 400].map((time) => {
+        for (const animation of animations) {
+          animation.pause();
+          animation.currentTime = start + time;
+        }
+        return edges(level).top - edges(levels[i]).bottom;
+      });
+    });
+  });
+  expect(gaps).toHaveLength(15);
+  expect(Math.min(...gaps)).toBeGreaterThan(2);
+});
+
 test("the waves of Home's logo start above its arc, with a gap", async ({
   page
 }) => {
