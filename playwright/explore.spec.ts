@@ -117,6 +117,37 @@ test("Home's logo opens as an eye, whose lids meet, and the lower one becomes th
   );
 });
 
+test("the waves of Home's logo start above its arc, with a gap", async ({
+  page
+}) => {
+  await openLab(page, 'explore');
+  const gap = await page.locator('.lab-emblem').evaluate((svg) => {
+    const wave = svg.querySelector<SVGPathElement>('.lab-emblem__wave')!;
+    const arc = svg.querySelector<SVGPathElement>('.lab-emblem__upper-lid')!;
+    const start = 1000 * parseFloat(getComputedStyle(wave).animationDelay);
+    for (const animation of svg.getAnimations({ subtree: true })) {
+      animation.pause();
+      animation.currentTime = start;
+    }
+    /** The middle of a line on the screen, and how wide a unit of it is. */
+    const middle = (path: SVGPathElement) => {
+      const { x, y } = path.getPointAtLength(path.getTotalLength() / 2);
+      const matrix = path.getScreenCTM()!;
+      return {
+        y: new DOMPoint(x, y).matrixTransform(matrix).y,
+        unit: matrix.d
+      };
+    };
+    const width = (path: SVGPathElement) =>
+      parseFloat(getComputedStyle(path).strokeWidth);
+    // The arc's line is as wide on the screen however it is scaled.
+    const arcTop = middle(arc).y - width(arc) / 2;
+    const { y, unit } = middle(wave);
+    return arcTop - (y + (width(wave) * unit) / 2);
+  });
+  expect(gap).toBeGreaterThan(3);
+});
+
 test("with less motion asked for, Home's logo is there at once, still", async ({
   page
 }) => {
