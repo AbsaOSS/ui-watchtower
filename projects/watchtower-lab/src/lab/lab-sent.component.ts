@@ -15,7 +15,7 @@ import { labArrivals, LabWire } from './lab-wire.service';
 /** How many cards are shown, newest first. */
 const SHOWN = 10;
 
-type Tone = 'success' | 'warn' | 'error' | 'neutral';
+type Tone = 'success' | 'info' | 'warn' | 'error' | 'neutral';
 
 /** An event as Explore shows it: in plain words, with the raw JSON a click away. */
 interface LabCard {
@@ -48,7 +48,11 @@ const STATUS: Record<string, { outcome: string; tone: Tone }> = {
   incomplete: { outcome: 'incomplete', tone: 'warn' }
 };
 
-const LEVEL_TONE: Record<string, Tone> = { warn: 'warn', error: 'error' };
+const LEVEL_TONE: Record<string, Tone> = {
+  log: 'info',
+  warn: 'warn',
+  error: 'error'
+};
 
 type Fields = Record<string, unknown>;
 

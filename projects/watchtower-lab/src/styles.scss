@@ -1692,9 +1692,13 @@ html.lab-insets {
   overflow-wrap: anywhere;
 }
 
-// The Event Inspector's tones.
+// The Event Inspector's tones, and a blue for a plain log.
 .lab-sent__outcome--success {
   color: var(--cps-color-success-darken2);
+}
+
+.lab-sent__outcome--info {
+  color: var(--cps-color-info-darken2);
 }
 
 .lab-sent__outcome--warn {

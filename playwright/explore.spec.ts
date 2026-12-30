@@ -133,6 +133,24 @@ test('Personal data: the email and card number never reach RUM', async ({
   );
 });
 
+test('Logs and errors: a line for information is logged, and stays out of RUM', async ({
+  page,
+  backend
+}) => {
+  await openLab(page, 'explore/logs');
+  await press(page, 'Something happened');
+  const card = cards(page).filter({ hasText: 'The order was placed' });
+  const level = card.locator('.lab-sent__outcome');
+  await expect(level).toHaveText('log');
+  // Blue, beside the orange of a warning and the red of an error.
+  await expect(level).toHaveCSS('color', 'rgb(0, 107, 186)');
+  await expect(card).toContainText('Received by the log backend');
+  await expect(cards(page)).toHaveCount(1);
+  expect(await backend.logs()).toContainEqual(
+    expect.objectContaining({ message: 'The order was placed', level: 'log' })
+  );
+});
+
 test('Logs and errors: an error is logged, and its copy sent to RUM', async ({
   page,
   backend

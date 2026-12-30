@@ -8,10 +8,11 @@ import { LAB_OPTIONS, labWithSetting } from '../../lab/lab-options';
 import { LabTopicComponent } from '../../lab/lab-topic.component';
 import { LabTrySettingComponent } from '../../lab/lab-try-setting.component';
 
-const CODE = `const log = inject(UwtLoggerService).getLogger('checkout');
+const CODE = `const logger = inject(UwtLoggerService).getLogger('checkout');
 
-log.warn('The payment took a second try', { metadata: { attempt: 2 } });
-log.error('Saving the order failed', { error });
+logger.log('The order was placed', { metadata: { items: 3 } });
+logger.warn('The payment took a second try', { metadata: { attempt: 2 } });
+logger.error('Saving the order failed', { error });
 
 // Errors go to RUM too with withLogging({ mirrorErrorsToRum: true }).`;
 
@@ -30,13 +31,20 @@ log.error('Saving the order failed', { error });
       <div class="lab-card">
         <h2>A checkout's logs</h2>
         <div class="lab-actions">
-          <cps-button label="Something odd happened" (clicked)="warn()" />
+          <cps-button label="Something happened" (clicked)="info()" />
+          <cps-button
+            label="Something odd happened"
+            type="outlined"
+            (clicked)="warn()" />
           <cps-button
             label="Something broke"
             type="outlined"
             (clicked)="error()" />
         </div>
-        <p>The first logs a warning, the second an error.</p>
+        <p>
+          In order, the levels are <code>log</code> (for information),
+          <code>warn</code> and <code>error</code>.
+        </p>
       </div>
       <lab-try-setting
         label="Send errors to RUM too"
@@ -65,6 +73,10 @@ export class LogsPage {
     );
 
   private readonly log = inject(UwtLoggerService).getLogger('checkout');
+
+  protected info(): void {
+    this.log.log('The order was placed', { metadata: { items: 3 } });
+  }
 
   protected warn(): void {
     this.log.warn('The payment took a second try', {
