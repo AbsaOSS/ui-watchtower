@@ -54,12 +54,12 @@ test('scenarios, BI events and logs have a section of their own, in both areas',
   const features = ['Health', 'Usage', 'Logs'];
   const others = ['Personal data', 'When RUM fails', 'Apps inside apps'];
   await expect(section('Your features')).toHaveText(features);
-  await expect(section('Good to know')).toHaveText(others);
+  await expect(section('Your app')).toHaveText(others);
 
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { level: 2 })).toHaveText([
     'Your features',
-    'Good to know'
+    'Your app'
   ]);
   const topics = main.locator('.lab-topics');
   await expect(topics.nth(0).locator('strong')).toHaveText(features);

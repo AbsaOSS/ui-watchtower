@@ -132,14 +132,15 @@ last, and **Explore** on a first visit.
 developers, product owners, analysts, testers and new contributors. Its **Start
 here** page shows how an event travels, then one page per question, in two
 groups. **Your features**, the library's three kinds of telemetry: **Health**
-(scenarios), **Usage** (BI events) and **Logs**. **Good to know**: **Personal
-data** (redaction), **When RUM fails** (the mock broker's answers) and **Apps
-inside apps** (the embedded app, in an iframe). Each has a few examples in
-plain words, **What was sent**, as readable cards followed until the mock
-backend has them, with their raw JSON a click away, and the code an app writes
-for the same. Some also **Try a setting**: one switch, applied with a reload,
-as Settings applies its changes. Explore has no run chips: a banner says when
-the run isn't the lab's default, with **Reset to defaults**.
+(scenarios), **Usage** (BI events) and **Logs**. **Your app**, what is set up
+once for all of it: **Personal data** (redaction), **When RUM fails** (the mock
+broker's answers) and **Apps inside apps** (the embedded app, in an iframe).
+Each has a few examples in plain words, **What was sent**, as readable cards
+followed until the mock backend has them, with their raw JSON a click away, and
+the code an app writes for the same. Some also **Try a setting**: one switch,
+applied with a reload, as Settings applies its changes. Explore has no run
+chips: a banner says when the run isn't the lab's default, with **Reset to
+defaults**.
 
 The **Workbench** has every control, one page per concern, in four groups.
 **Telemetry**, the same three kinds: **Scenarios**, **BI events** and

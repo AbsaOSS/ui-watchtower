@@ -56,8 +56,11 @@ export const SHELL_GROUPS = [
   'Tools'
 ] as const;
 
-/** Explore's groups, in order: the same three kinds first. */
-export const EXPLORE_GROUPS = ['Your features', 'Good to know'] as const;
+/**
+ * Explore's groups, in order: the same three kinds, used feature by feature,
+ * then what is set up once for the whole app.
+ */
+export const EXPLORE_GROUPS = ['Your features', 'Your app'] as const;
 
 /** A lab page, in either area. */
 export interface LabPage {
@@ -194,7 +197,7 @@ export const EXPLORE_PAGES: (LabPage & {
   {
     path: 'explore/personal-data',
     counterpart: 'privacy',
-    group: 'Good to know',
+    group: 'Your app',
     label: 'Personal data',
     question: 'Does personal data stay out of what is sent?',
     load: () =>
@@ -203,7 +206,7 @@ export const EXPLORE_PAGES: (LabPage & {
   {
     path: 'explore/when-rum-fails',
     counterpart: 'settings/rum-broker',
-    group: 'Good to know',
+    group: 'Your app',
     label: 'When RUM fails',
     question: 'What happens to the app when RUM is down?',
     load: () => import('./explore/rum-fails.page').then((m) => m.RumFailsPage)
@@ -211,7 +214,7 @@ export const EXPLORE_PAGES: (LabPage & {
   {
     path: 'explore/apps-inside-apps',
     counterpart: 'iframe',
-    group: 'Good to know',
+    group: 'Your app',
     label: 'Apps inside apps',
     question: 'How does an embedded app report through the page around it?',
     load: () => import('./explore/embedded.page').then((m) => m.EmbeddedPage)
