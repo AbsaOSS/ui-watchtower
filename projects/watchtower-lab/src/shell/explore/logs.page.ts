@@ -23,7 +23,7 @@ logger.error('Saving the order failed', { error });
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <lab-topic
-      title="Logs and errors"
+      title="Feature logs"
       lead="A log line records what the app noticed. It goes to the app's log backend; an error can go to RUM too, where it sits beside the session it happened in."
       [workbench]="{ path: 'logging', label: 'Logging' }"
       [match]="match"

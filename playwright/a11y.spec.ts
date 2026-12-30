@@ -18,7 +18,7 @@ const PAGES = [
   'explore',
   'explore/feature-health',
   'explore/feature-use',
-  'explore/logs',
+  'explore/feature-logs',
   'explore/personal-data',
   'explore/when-rum-fails',
   'explore/apps-inside-apps',

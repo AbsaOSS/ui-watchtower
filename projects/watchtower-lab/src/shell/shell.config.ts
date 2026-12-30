@@ -77,7 +77,7 @@ export const SHELL_PAGES: (LabPage & {
   },
   {
     path: 'logging',
-    counterpart: 'explore/logs',
+    counterpart: 'explore/feature-logs',
     group: 'Library',
     label: 'Logging',
     load: () => import('./pages/logging.page').then((m) => m.LoggingPage)
@@ -162,10 +162,10 @@ export const EXPLORE_PAGES: (LabPage & { question?: string })[] = [
       import('./explore/feature-use.page').then((m) => m.FeatureUsePage)
   },
   {
-    path: 'explore/logs',
+    path: 'explore/feature-logs',
     counterpart: 'logging',
-    label: 'Logs and errors',
-    question: 'What went wrong, and where is it recorded?',
+    label: 'Feature logs',
+    question: 'What happened, and where is it recorded?',
     load: () => import('./explore/logs.page').then((m) => m.LogsPage)
   },
   {

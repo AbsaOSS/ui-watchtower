@@ -133,11 +133,11 @@ test('Personal data: the email and card number never reach RUM', async ({
   );
 });
 
-test('Logs and errors: a line for information is logged, and stays out of RUM', async ({
+test('Feature logs: a line for information is logged, and stays out of RUM', async ({
   page,
   backend
 }) => {
-  await openLab(page, 'explore/logs');
+  await openLab(page, 'explore/feature-logs');
   await press(page, 'Something happened');
   const card = cards(page).filter({ hasText: 'The order was placed' });
   const level = card.locator('.lab-sent__outcome');
@@ -151,11 +151,11 @@ test('Logs and errors: a line for information is logged, and stays out of RUM', 
   );
 });
 
-test('Logs and errors: an error is logged, and its copy sent to RUM', async ({
+test('Feature logs: an error is logged, and its copy sent to RUM', async ({
   page,
   backend
 }) => {
-  await openLab(page, 'explore/logs');
+  await openLab(page, 'explore/feature-logs');
   await press(page, 'Something broke');
   await expect(
     cards(page).filter({ hasText: 'Saving the order failed' })

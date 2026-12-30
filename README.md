@@ -131,7 +131,7 @@ last, and **Explore** on a first visit.
 **Explore** is for people who want to see what telemetry records: app
 developers, product owners, analysts, testers and new contributors. Its
 **Start here** page shows how an event travels, then one page per question:
-**Feature health** (scenarios), **Feature use** (BI events), **Logs and errors**,
+**Feature health** (scenarios), **Feature use** (BI events), **Feature logs**,
 **Personal data** (redaction), **When RUM fails** (the mock broker's answers)
 and **Apps inside apps** (the embedded app, in an iframe). Each has a few
 examples in plain words, **What was sent**, as readable cards followed until
