@@ -2391,6 +2391,13 @@ capturing rather than viewing:
   capturing began: "Paused at 22:08:41 · capturing since 22:08:10".
 - **Clear** empties the history; capturing continues.
 
+**Clear**, **Export** and **Add filter** stand one under another at the right
+edge, in every dock. Where the inspector is too narrow for Add filter to fit
+beside the search box, each follows what is before it, from the left. In a
+separate window, Export's menu opens to the left of it when it is at the right:
+the kit measures the app's window, so below the button it would run off the
+edge.
+
 As a dialog, it also has **Transparency**, which lets the app show through,
 so you can watch the page and its events together. Text fades with it, so it
 goes up to 30%, and a higher value remembered from an older version is

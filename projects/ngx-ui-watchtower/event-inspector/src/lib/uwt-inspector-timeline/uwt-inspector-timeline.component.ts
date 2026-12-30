@@ -291,7 +291,12 @@ export class UwtInspectorTimelineComponent {
     this.exportHeader.set(
       `${uwtInspectorEventCount(this.store.count(kind).captured, kind)}, with session and user ids`
     );
-    menu.toggle(event);
+    // The kit measures the app's window, so in a separate one it can't turn
+    // the menu back from the right edge: near it, the menu opens to the left.
+    const view = this.host.nativeElement.ownerDocument.defaultView;
+    const { left } = (event.currentTarget as Element).getBoundingClientRect();
+    const nearEdge = !!view && view !== window && left > view.innerWidth / 2;
+    menu.toggle(event, undefined, nearEdge ? 'tl' : 'default');
   }
 
   protected isFresh(sequence: number): boolean {

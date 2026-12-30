@@ -9,14 +9,20 @@
   gap: var(--uwt-inspector-space-m);
 }
 
-// Export sits by the kind toggle, as it exports the kind shown. On the
-// left, its menu has room to open: in a separate window the overlay is
-// placed against the app's window, so it can't flip back from the edge.
+// Export shares the kind toggle's line, as it exports the kind shown.
 .uwt-inspector-timeline__tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--uwt-inspector-space-m) 1rem;
+}
+
+// Export stands at the right edge, under Clear, from the same width; the same
+// way, it starts from the left where long counts leave it no room.
+@container (min-width: 26rem) {
+  .uwt-inspector-timeline__kinds {
+    margin-inline-end: auto;
+  }
 }
 
 .uwt-inspector-timeline__notice {

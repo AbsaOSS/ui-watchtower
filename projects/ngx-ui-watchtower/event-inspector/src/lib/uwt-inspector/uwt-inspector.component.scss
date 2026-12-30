@@ -102,6 +102,7 @@
 }
 
 .uwt-inspector__toolbar {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--uwt-inspector-space-m);
@@ -156,6 +157,16 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--uwt-inspector-space-m) 1rem;
+}
+
+// Clear stands at the right edge, above Export and Add filter, from the width
+// at which Add filter fits beside the search box. The space goes after the
+// switch, not before the button: without room beside it, Clear starts from the
+// left rather than standing alone at the right.
+@container (min-width: 26rem) {
+  .uwt-inspector__actions > cps-switch {
+    margin-inline-end: auto;
+  }
 }
 
 .uwt-inspector__paused {

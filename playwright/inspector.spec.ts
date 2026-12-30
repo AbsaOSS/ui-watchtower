@@ -1,4 +1,4 @@
-import { expect, openLab, Page, press, showKind, test } from './lab';
+import { expect, Locator, openLab, Page, press, showKind, test } from './lab';
 
 /** Holds Shift and presses `keys` — by default the shortcut, Shift+E+I. */
 async function shortcut(page: Page, keys = ['KeyE', 'KeyI']): Promise<void> {
@@ -531,6 +531,142 @@ test('at its narrowest a pane fits its content, with nothing to scroll sideways'
     expect(spare, part).toBe(0);
   }
 });
+
+for (const where of [
+  'Left pane',
+  'Right pane',
+  'Bottom pane',
+  'Dialog',
+  'Separate window'
+]) {
+  test(`${where}: Clear, Export and Add filter stand one under another at the right edge`, async ({
+    page
+  }) => {
+    const popup =
+      where === 'Separate window' ? page.waitForEvent('popup') : undefined;
+    await press(page, where);
+    const root = (await popup) ?? page;
+
+    const rightEdge = async (part: Locator) => {
+      const box = (await part.boundingBox())!;
+      return Math.round(box.x + box.width);
+    };
+    const button = (name: string) =>
+      root
+        .locator('.uwt-inspector__body')
+        .getByRole('button', { name, exact: true });
+    await expect(button('Export')).toBeVisible();
+    // Measured together, and again until the dialog has finished sliding in.
+    await expect(async () => {
+      const edge = await rightEdge(root.locator('uwt-inspector-timeline'));
+      expect({
+        clear: await rightEdge(button('Clear captured events')),
+        export: await rightEdge(button('Export')),
+        addFilter: await rightEdge(button('Add filter'))
+      }).toEqual({ clear: edge, export: edge, addFilter: edge });
+    }).toPass({ timeout: 5000 });
+  });
+}
+
+test('they line up as soon as Add filter fits beside the search, and Export without room for it starts from the left', async ({
+  page
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'ngx-ui-watchtower.eventInspector',
+      JSON.stringify({ paneSize: { right: 460 } })
+    )
+  );
+  await page.reload();
+  await press(page, 'Right pane');
+  const pane = page.locator('uwt-inspector-pane');
+  const box = async (part: Locator) => (await part.boundingBox())!;
+  const button = (name: string) =>
+    pane.getByRole('button', { name, exact: true });
+  const timeline = await box(pane.locator('uwt-inspector-timeline'));
+
+  for (const name of ['Clear captured events', 'Export', 'Add filter']) {
+    const { x, width } = await box(button(name));
+    expect(x + width, name).toBeCloseTo(timeline.x + timeline.width, 0);
+  }
+
+  // Longer counts widen the buttons before it: it goes below them.
+  await press(page, 'A burst of 600 BI events');
+  await expect(pane.locator('cps-button-toggle')).toContainText('BI 500');
+  await expect
+    .poll(async () => Math.round((await box(button('Export'))).x))
+    .toBe(Math.round(timeline.x));
+});
+
+test('a narrow pane has no room for them at the right edge: each follows what is before it, from the left', async ({
+  page
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'ngx-ui-watchtower.eventInspector',
+      JSON.stringify({ paneSize: { right: 280 } })
+    )
+  );
+  await page.reload();
+  await press(page, 'Right pane');
+  const pane = page.locator('uwt-inspector-pane');
+  const box = async (part: Locator) => (await part.boundingBox())!;
+  const button = (name: string) =>
+    pane.getByRole('button', { name, exact: true });
+
+  // At its narrowest, each is on a line of its own.
+  const { x: left } = await box(pane.locator('uwt-inspector-timeline'));
+  for (const name of ['Clear captured events', 'Export', 'Add filter']) {
+    expect((await box(button(name))).x, name).toBeCloseTo(left, 0);
+  }
+
+  // Wider, but not enough for all three: beside their neighbours, as close
+  // as the rest.
+  await pane.getByRole('separator').focus();
+  await expect(async () => {
+    await page.keyboard.press('ArrowLeft');
+    expect((await box(pane)).width).toBeGreaterThan(370);
+  }).toPass();
+  expect((await box(pane)).width).toBeLessThan(420);
+  for (const [name, before] of [
+    ['Clear captured events', pane.locator('cps-switch')],
+    ['Export', pane.locator('.cps-btn-toggle-content')]
+  ] as const) {
+    // Again until the pane has finished moving between the two measures.
+    await expect(async () => {
+      const { x, width } = await box(before);
+      const gap = (await box(button(name))).x - (x + width);
+      expect(gap, name).toBeCloseTo(16, 0);
+    }).toPass({ timeout: 3000 });
+  }
+});
+
+for (const width of [1000, 320]) {
+  test(`in a separate window ${width}px wide, the Export menu opens inside it, beside its button`, async ({
+    page
+  }) => {
+    const popup = page.waitForEvent('popup');
+    await press(page, 'Separate window');
+    const window = await popup;
+    await window.setViewportSize({ width, height: 700 });
+    const button = window.getByRole('button', { name: 'Export', exact: true });
+    await button.click();
+
+    const menu = window.locator('.cps-menu-container');
+    await expect(menu).toBeVisible();
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    // Not over the button: left of it, or below.
+    await expect(async () => {
+      const over = (await menu.boundingBox())!;
+      const { x, y, height } = (await button.boundingBox())!;
+      expect(over.x + over.width <= x + 1 || over.y >= y + height - 1).toBe(
+        true
+      );
+    }).toPass({ timeout: 3000 });
+    await window.getByText('Copy JSON').click();
+    await expect(menu).toBeHidden();
+  });
+}
 
 test('the dialog stops shrinking at 20rem by 25rem, or lower where the screen is smaller', async ({
   page
