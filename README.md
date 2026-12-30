@@ -129,8 +129,8 @@ session, the settings and what was sent carry over. `/` opens the area used
 last, and **Explore** on a first visit.
 
 **Explore** is for people who want to see what telemetry records: app
-developers, product owners, analysts, testers and new contributors. Its **Start
-here** page shows how an event travels, then one page per question, in two
+developers, product owners, analysts, testers and new contributors. Its
+**Home** page shows how an event travels, then one page per question, in two
 groups. **Your features**, the library's three kinds of telemetry: **Health**
 (scenarios), **Usage** (BI events) and **Logs**. **Your app**, what is set up
 once for all of it: **Personal data** (redaction), **When RUM fails** (the mock
@@ -196,7 +196,7 @@ modified ones by where they are kept, so it's plain what a link carries.
 does, and shows it in its section; pressing `/` outside a field jumps to it.
 On a narrow screen the sections fold into a picker.
 
-The header's logo and name lead to the home page, Explore's **Start here**,
+The header's logo and name lead to Explore's **Home** page,
 from either area. In the Workbench, the header's chips show how this
 load runs, each a link to its setting;
 where the broker is set differently for the next one, its chip says so:

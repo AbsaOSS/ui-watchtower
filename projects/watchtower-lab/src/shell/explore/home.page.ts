@@ -9,7 +9,7 @@ import { EXPLORE_GROUPS, EXPLORE_PAGES } from '../shell.config';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="lab-page lab-explore-home">
-      <h1>Start here</h1>
+      <h1>Home</h1>
       <p>
         Watchtower Lab shows what the ui-watchtower library records about how an
         app is used, and what it keeps out. Each topic runs a small example and

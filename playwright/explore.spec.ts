@@ -9,7 +9,10 @@ test('a first visit starts in Explore; once the Workbench is used, it starts the
 }) => {
   await page.goto('/?destination=noop');
   await expect(page).toHaveURL(/\/explore\?destination=noop$/);
-  await expect(page.getByRole('main').locator('h1')).toHaveText('Start here');
+  await expect(page.getByRole('main').locator('h1')).toHaveText('Home');
+  await expect(page.locator('.lab-nav li a[aria-current="page"]')).toHaveText([
+    'Home'
+  ]);
 
   await openLab(page, 'bi');
   await page.goto('/?destination=noop');
@@ -82,7 +85,7 @@ test('scenarios, BI events and logs have a section of their own, in both areas',
   await expect(section('Embedded apps')).toHaveText(['Iframe', 'Web Fragment']);
 });
 
-test('the nav marks only the open page, not Start here above it', async ({
+test('the nav marks only the open page, not Home above it', async ({
   page
 }) => {
   await openLab(page, 'explore/feature-health');

@@ -162,7 +162,7 @@ export const EXPLORE_PAGES: (LabPage & {
   {
     path: 'explore',
     counterpart: 'scenarios',
-    label: 'Start here',
+    label: 'Home',
     load: () => import('./explore/home.page').then((m) => m.ExploreHomePage)
   },
   {

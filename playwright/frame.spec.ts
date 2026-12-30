@@ -94,7 +94,7 @@ test('a narrower header folds its chips behind Run settings', async ({
   await expect(panel).toContainText('broker: ok');
 });
 
-test("the header's logo and name lead to the home page, Explore's Start here, from either area, keeping the run's options", async ({
+test("the header's logo and name lead to Explore's Home, from either area, keeping the run's options", async ({
   page
 }) => {
   await openLab(page, 'bi?destination=noop');
@@ -104,9 +104,7 @@ test("the header's logo and name lead to the home page, Explore's Start here, fr
 
   await home.click();
   await expect(page).toHaveURL(/\/explore\?destination=noop$/);
-  await expect(page.getByRole('main').locator('h1').first()).toHaveText(
-    'Start here'
-  );
+  await expect(page.getByRole('main').locator('h1').first()).toHaveText('Home');
 
   // Out of Settings too, which hides the lab's nav.
   await page
