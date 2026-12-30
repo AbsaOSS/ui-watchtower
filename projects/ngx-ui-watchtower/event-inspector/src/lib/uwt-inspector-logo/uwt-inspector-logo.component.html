@@ -1,47 +1,125 @@
-<!-- assets/logo/logo-mark.svg, with an id no host page will share. -->
+<!-- assets/logo/logo-mark.svg, with ids no host page will share. -->
 <svg viewBox="0 0 256 256" focusable="false">
   <defs>
-    <linearGradient
+    <radialGradient
       id="uwt-inspector-logo-disc"
       gradientUnits="userSpaceOnUse"
-      x1="0"
-      y1="0"
-      x2="256"
-      y2="256">
-      <stop offset="0" stop-color="#870a3c" />
-      <stop offset="0.5" stop-color="#640032" />
+      cx="96"
+      cy="70"
+      r="230">
+      <stop offset="0" stop-color="#b52759" />
+      <stop offset="0.35" stop-color="#870a3c" />
+      <stop offset="0.7" stop-color="#640032" />
       <stop offset="1" stop-color="#500a28" />
+    </radialGradient>
+    <linearGradient id="uwt-inspector-logo-rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f48ca4" stop-opacity=".55" />
+      <stop offset=".5" stop-color="#870a3c" stop-opacity="0" />
+      <stop offset="1" stop-color="#280514" stop-opacity=".6" />
+    </linearGradient>
+    <linearGradient
+      id="uwt-inspector-logo-pupil"
+      gradientUnits="userSpaceOnUse"
+      x1="0"
+      y1="86"
+      x2="0"
+      y2="110">
+      <stop offset="0" stop-color="#ffcda5" />
+      <stop offset="0.5" stop-color="#ffb57b" />
+      <stop offset="1" stop-color="#cc9162" />
+    </linearGradient>
+    <linearGradient
+      id="uwt-inspector-logo-arc"
+      gradientUnits="userSpaceOnUse"
+      x1="0"
+      y1="54"
+      x2="0"
+      y2="83.84">
+      <stop offset="0" stop-color="#ffcda5" />
+      <stop offset="0.5" stop-color="#ffb57b" />
+      <stop offset="1" stop-color="#cc9162" />
+    </linearGradient>
+    <linearGradient
+      id="uwt-inspector-logo-level-1"
+      gradientUnits="userSpaceOnUse"
+      x1="0"
+      y1="124"
+      x2="0"
+      y2="140">
+      <stop offset="0" stop-color="#f8706d" />
+      <stop offset="0.5" stop-color="#f52d28" />
+      <stop offset="1" stop-color="#c42420" />
+    </linearGradient>
+    <linearGradient
+      id="uwt-inspector-logo-level-2"
+      gradientUnits="userSpaceOnUse"
+      x1="0"
+      y1="146"
+      x2="0"
+      y2="162">
+      <stop offset="0" stop-color="#fc8b66" />
+      <stop offset="0.5" stop-color="#fa551e" />
+      <stop offset="1" stop-color="#c84418" />
+    </linearGradient>
+    <linearGradient
+      id="uwt-inspector-logo-level-3"
+      gradientUnits="userSpaceOnUse"
+      x1="0"
+      y1="168"
+      x2="0"
+      y2="184">
+      <stop offset="0" stop-color="#ffa35c" />
+      <stop offset="0.5" stop-color="#ff780f" />
+      <stop offset="1" stop-color="#cc600c" />
+    </linearGradient>
+    <linearGradient
+      id="uwt-inspector-logo-level-4"
+      gradientUnits="userSpaceOnUse"
+      x1="0"
+      y1="190"
+      x2="0"
+      y2="206">
+      <stop offset="0" stop-color="#ffcda5" />
+      <stop offset="0.5" stop-color="#ffb57b" />
+      <stop offset="1" stop-color="#cc9162" />
     </linearGradient>
   </defs>
   <circle cx="128" cy="128" r="128" fill="url(#uwt-inspector-logo-disc)" />
-  <circle fill="#ffb57b" cx="128" cy="98" r="12" />
+  <circle
+    cx="128"
+    cy="128"
+    r="125"
+    fill="none"
+    stroke="url(#uwt-inspector-logo-rim)"
+    stroke-width="6" />
+  <circle cx="128" cy="98" r="12" fill="url(#uwt-inspector-logo-pupil)" />
   <path
     fill="none"
-    stroke="#ffb57b"
+    stroke="url(#uwt-inspector-logo-arc)"
     stroke-width="16"
     stroke-linecap="round"
     d="M99.63 75.84A36 36 0 0 1 156.37 75.84" />
   <path
-    stroke="#f52d28"
     fill="none"
+    stroke="url(#uwt-inspector-logo-level-1)"
     stroke-width="16"
     stroke-linecap="round"
     d="M106 132H150" />
   <path
-    stroke="#fa551e"
     fill="none"
+    stroke="url(#uwt-inspector-logo-level-2)"
     stroke-width="16"
     stroke-linecap="round"
     d="M95 154H161" />
   <path
-    stroke="#ff780f"
     fill="none"
+    stroke="url(#uwt-inspector-logo-level-3)"
     stroke-width="16"
     stroke-linecap="round"
     d="M84 176H172" />
   <path
-    stroke="#ffb57b"
     fill="none"
+    stroke="url(#uwt-inspector-logo-level-4)"
     stroke-width="16"
     stroke-linecap="round"
     d="M73 198H183" />
