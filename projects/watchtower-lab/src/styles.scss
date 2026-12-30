@@ -20,6 +20,13 @@ html {
   background-color: #fff;
 }
 
+// Its buttons take more rows here: room for what it says below them.
+@container lab-main (max-width: 36rem) {
+  .lab-embed {
+    height: 30rem;
+  }
+}
+
 // A card's controls side by side where there is room, one under another where there isn't.
 .lab-fields {
   display: grid;

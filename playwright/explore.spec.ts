@@ -187,6 +187,18 @@ test('a run off the defaults says so in Explore', async ({ page }) => {
   );
 });
 
+test("Explore's banner names the features that are off, and counts the other settings", async ({
+  page
+}) => {
+  await openLab(page, 'explore/feature-health', {
+    scenarios: { enabled: false, maxSteps: 5 },
+    bi: { enabled: false }
+  });
+  await expect(page.locator('.lab-run-banner')).toContainText(
+    'scenarios off, BI events off, 1 library setting changed.'
+  );
+});
+
 test('Apps inside apps: the embedded app’s events are marked as its own', async ({
   page
 }) => {

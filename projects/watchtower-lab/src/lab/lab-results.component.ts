@@ -10,6 +10,7 @@ import {
   UwtTelemetryMonitor,
   UwtTelemetryObservedEvent
 } from '@absaoss-cps/ngx-ui-watchtower';
+import { LAB_OPTIONS, labOff } from './lab-options';
 import { labArrivals, LabWire } from './lab-wire.service';
 
 /** How many of the page's latest events are listed. */
@@ -62,6 +63,9 @@ function nameOf(event: UwtTelemetryObservedEvent): string {
     <h2>Results</h2>
     <ng-content />
     <h3>Sent from this page</h3>
+    @if (off) {
+      <p>Off in this run: {{ off }}.</p>
+    }
     @if (items().length === 0) {
       <p>Nothing yet.</p>
     } @else {
@@ -85,6 +89,9 @@ function nameOf(event: UwtTelemetryObservedEvent): string {
   `
 })
 export class LabResultsComponent {
+  /** Why some buttons send nothing, or `''`. */
+  protected readonly off = labOff(inject(LAB_OPTIONS)).join(', ');
+
   private readonly wire = inject(LabWire);
   private readonly sent = signal<readonly UwtTelemetryObservedEvent[]>([]);
 

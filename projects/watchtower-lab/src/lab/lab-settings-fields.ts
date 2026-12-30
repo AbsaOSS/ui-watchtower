@@ -163,6 +163,10 @@ export const LAB_BROKER_MODES: { label: string; value: LabBrokerMode }[] = [
 const REDACT_HELP =
   'Turned off, only the configurable scrubbing stops: key and value patterns, and URL queries. The built-in key denylist, size caps and value transforms still apply.';
 
+/** What goes on with a feature off, as the library documents it. */
+const OFF_HELP =
+  'The destination keeps running, so RUM still sends what it collects by itself. The embedded application turns it off too.';
+
 /**
  * The sections of Settings, by what their settings change, each with the
  * controls it offers and what they do. The library's settings are the ones
@@ -204,7 +208,7 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
         section: 'identity',
         key: 'eventNamespace',
         label: 'Event namespace',
-        help: 'The prefix of the event types the library sends: {namespace}.scenario, {namespace}.scenario.step and {namespace}.bi. com.uwt when empty.'
+        help: 'The prefix of the event types the library sends: {namespace}.scenario, {namespace}.scenario.step and {namespace}.bi. com.uwt when empty. The embedded application gets the same one, as it must.'
       }
     ]
   },
@@ -252,8 +256,15 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
     label: 'Scenarios',
     area: 'Library',
     applies: 'reload',
-    lead: 'How scenarios time out, count their steps, and report them.',
+    lead: 'Whether scenarios are recorded, and how they time out, count their steps, and report them.',
     fields: [
+      {
+        kind: 'switch',
+        section: 'scenarios',
+        key: 'enabled',
+        label: 'Scenarios',
+        help: `Off, start() returns a scenario that records nothing. ${OFF_HELP}`
+      },
       {
         kind: 'number',
         section: 'scenarios',
@@ -303,8 +314,15 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
     label: 'BI events',
     area: 'Library',
     applies: 'reload',
-    lead: 'How the library drops repeated BI events, and whether it redacts their payloads.',
+    lead: 'Whether the library sends BI events, how it drops repeated ones, and whether it redacts their payloads.',
     fields: [
+      {
+        kind: 'switch',
+        section: 'bi',
+        key: 'enabled',
+        label: 'BI events',
+        help: `Off, track() sends nothing. ${OFF_HELP}`
+      },
       {
         kind: 'number',
         section: 'bi',
@@ -333,8 +351,15 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
     label: 'Logging',
     area: 'Library',
     applies: 'reload',
-    lead: "How the library's loggers filter, mirror and redact records.",
+    lead: "Whether the library's loggers write, and how they filter, mirror and redact records.",
     fields: [
+      {
+        kind: 'switch',
+        section: 'logging',
+        key: 'enabled',
+        label: 'Logging',
+        help: `Off, loggers write nothing, and query() finds nothing. ${OFF_HELP}`
+      },
       {
         kind: 'select',
         section: 'logging',

@@ -114,7 +114,7 @@ const OVERLAY_DEFAULTS: Record<string, Record<string, unknown>> = {
     ...LAB_DEFAULTS.scenarios
   },
   logging: { ...UWT_DEFAULT_TELEMETRY_CONFIG.logs, ...LAB_DEFAULTS.logging },
-  bi: { ...UWT_DEFAULT_TELEMETRY_CONFIG.bi },
+  bi: { ...UWT_DEFAULT_TELEMETRY_CONFIG.bi, ...LAB_DEFAULTS.bi },
   redaction: {
     ...UWT_DEFAULT_TELEMETRY_CONFIG.redact,
     ...LAB_DEFAULTS.redaction
@@ -168,32 +168,17 @@ export class LabSettingsDraft {
   })();
 
   /**
-   * What each section takes, of the types they take: the library's defaults
-   * over what is in effect, which an overlay in the address may have given
-   * a value of the wrong type.
+   * What each section takes, of the types they take: the defaults over what
+   * is in effect, which an overlay in the address may have given a value of
+   * the wrong type.
    */
-  private readonly known: Record<string, Record<string, unknown>> = (() => {
-    const library = UWT_DEFAULT_TELEMETRY_CONFIG;
-    const inspector = UWT_DEFAULT_INSPECTOR_CONFIG;
-    const defaults: Record<string, object> = {
-      identity: { eventNamespace: library.eventNamespace },
-      scenarios: library.scenario,
-      logging: library.logs,
-      bi: library.bi,
-      redaction: library.redact,
-      inspector: {
-        maxEventsPerSection: inspector.maxEventsPerSection,
-        maxPayloadCharsInView: inspector.maxPayloadCharsInView,
-        captureBeforeOpen: inspector.captureBeforeOpen
-      }
-    };
-    return Object.fromEntries(
+  private readonly known: Record<string, Record<string, unknown>> =
+    Object.fromEntries(
       Object.entries(this.inEffect).map(([section, values]) => [
         section,
-        { ...values, ...defaults[section] }
+        { ...values, ...OVERLAY_DEFAULTS[section] }
       ])
     );
-  })();
 
   /** The overlay being edited: the one in effect, to start with. */
   readonly overlayText = signal(this.appliedText());

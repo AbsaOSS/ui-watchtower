@@ -3,9 +3,11 @@ import {
   Component,
   CUSTOM_ELEMENTS_SCHEMA
 } from '@angular/core';
+import { LabAcrossAppsComponent } from '../../lab/lab-across-apps.component';
 
 @Component({
   selector: 'lab-web-fragment-page',
+  imports: [LabAcrossAppsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
@@ -21,6 +23,7 @@ import {
         Inspector marked ↪ Embedded application.
       </p>
       <web-fragment class="lab-embed" fragment-id="lab-fragment"></web-fragment>
+      <lab-across-apps />
     </section>
   `
 })

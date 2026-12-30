@@ -7,7 +7,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CpsButtonComponent } from 'cps-ui-kit';
-import { LAB_OPTIONS } from './lab-options';
+import { LAB_OPTIONS, labOff } from './lab-options';
 import { LabWire } from './lab-wire.service';
 
 /**
@@ -47,13 +47,15 @@ export class LabRunBannerComponent {
 
   protected readonly differences = computed(() => {
     const options = this.options;
+    const off = labOff(options);
+    // Those named as off aside.
     const settings = Object.values(options.config).reduce(
       (count: number, section) => count + Object.keys(section ?? {}).length,
-      0
+      options.telemetry ? -off.length : 0
     );
     const found = [
       options.destination !== 'rum' && `destination: ${options.destination}`,
-      !options.telemetry && 'telemetry off',
+      ...off.map((name) => `${name} off`),
       options.channel === 'shared' && 'a shared channel',
       options.inspector === 'off' && 'Event Inspector off',
       options.inspector === 'noshortcut' &&

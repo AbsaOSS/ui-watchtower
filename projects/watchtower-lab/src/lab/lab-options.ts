@@ -47,7 +47,8 @@ export interface LabConfig {
 
 /**
  * The lab's own settings, laid over the library's defaults: a {@link LabConfig}
- * is laid over these. Settings shows them as the lab's defaults.
+ * is laid over these. Settings shows them as the lab's defaults, and takes
+ * no setting that has none: `enabled`, on when absent, is named for that.
  */
 export const LAB_DEFAULTS = {
   identity: {
@@ -56,11 +57,13 @@ export const LAB_DEFAULTS = {
     version: '1.0.0'
   },
   logging: {
+    enabled: true,
     minLevel: 'log',
     levels: { noisy: 'warn' },
     mirrorErrorsToRum: true
   },
-  scenarios: { defaultTimeoutMs: 30_000 },
+  scenarios: { enabled: true, defaultTimeoutMs: 30_000 },
+  bi: { enabled: true },
   redaction: {
     scanValuePatterns: ['email', 'creditCard', 'ssn', 'ipv4', 'phone']
   }
@@ -68,6 +71,7 @@ export const LAB_DEFAULTS = {
   identity: UwtTelemetryIdentity;
   logging: Partial<UwtLogConfig>;
   scenarios: Partial<UwtScenarioTelemetryConfig>;
+  bi: Partial<UwtBITelemetryConfig>;
   redaction: Partial<UwtRedactConfig>;
 };
 
@@ -108,6 +112,18 @@ export function labOptions(search: string): LabOptions {
       inspector === 'off' || inspector === 'noshortcut' ? inspector : 'on',
     config: parseConfig(params)
   };
+}
+
+/** What is off in a run, as people read it: all telemetry, or some features. */
+export function labOff({ telemetry, config }: LabOptions): string[] {
+  if (!telemetry) {
+    return ['telemetry'];
+  }
+  return [
+    ...(config.scenarios?.enabled === false ? ['scenarios'] : []),
+    ...(config.bi?.enabled === false ? ['BI events'] : []),
+    ...(config.logging?.enabled === false ? ['logging'] : [])
+  ];
 }
 
 /** The query string that starts the lab with `options`. */

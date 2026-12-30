@@ -811,6 +811,63 @@ test('BI dedup can be switched off', async ({ page, backend }) => {
   expect(named(events, 'lab_double_fired')).toHaveLength(2);
 });
 
+test('scenarios turned off in Settings send nothing, and their page says so, while RUM and BI events carry on', async ({
+  page,
+  backend
+}) => {
+  await openLab(page, 'settings/scenarios');
+  await toggle(page, 'Scenarios (scenarios.enabled)');
+  await applyAndReload(page);
+  expect(new URL(page.url()).search).toBe('?scenarios.enabled=false');
+
+  await navigate(page, 'Scenarios');
+  await expect(
+    page.getByRole('button', { name: 'Start scenario' })
+  ).toBeDisabled();
+  await expect(page.locator('lab-live-scenario')).toContainText(
+    'Scenarios are off in this run'
+  );
+  await expect(page.locator('lab-results')).toContainText(
+    'Off in this run: scenarios.'
+  );
+  await press(page, 'Complete, with 3 steps');
+
+  await navigate(page, 'BI events');
+  await press(page, 'Track a click');
+  const events = await backend.rumUntil(
+    (e) => named(e, 'lab_button_clicked').length > 0
+  );
+  expect(events.filter((e) => e.type.startsWith('com.uwt.scenario'))).toEqual(
+    []
+  );
+  expect(events.some((e) => e.type.includes('page_view'))).toBe(true);
+});
+
+test('BI events and logging turned off send nothing, while scenarios carry on', async ({
+  page,
+  backend
+}) => {
+  await openLab(page, 'bi', {
+    bi: { enabled: false },
+    logging: { enabled: false }
+  });
+  await expect(page.locator('lab-results')).toContainText(
+    'Off in this run: BI events, logging.'
+  );
+  await press(page, 'Track a click');
+  await navigate(page, 'Logging');
+  await press(page, 'error, with an Error');
+  await navigate(page, 'Scenarios');
+  await press(page, 'Complete, with 3 steps');
+
+  const events = await backend.rumUntil(
+    (e) => named(e, 'lab-happy-path').length > 0
+  );
+  expect(events.filter((e) => e.type === 'com.uwt.bi')).toEqual([]);
+  expect(events.filter((e) => e.type.includes('js_error'))).toEqual([]);
+  expect(await backend.logs()).toEqual([]);
+});
+
 test('logging settings: a higher floor, and errors not mirrored to RUM', async ({
   page,
   backend

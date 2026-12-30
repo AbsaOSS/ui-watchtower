@@ -38,6 +38,7 @@ import {
   fromQuery,
   LAB_DEFAULTS,
   LAB_OPTIONS,
+  labOff,
   labSearch,
   labWithSetting
 } from './lab-options';
@@ -120,11 +121,12 @@ const given = (key: string, text: string) =>
               <cps-button
                 label="Start scenario"
                 nativeType="submit"
-                [disabled]="off || !!problem()" />
+                [disabled]="!!off || !!problem()" />
             </div>
             @if (off) {
               <p>
-                Telemetry is off in this run, so there would be nothing to show.
+                {{ off === 'telemetry' ? 'Telemetry is' : 'Scenarios are' }} off
+                in this run, so there would be nothing to show.
               </p>
             } @else if (problem()) {
               <p class="lab-live__problem" role="alert">{{ problem() }}</p>
@@ -412,7 +414,9 @@ export class LabLiveScenarioComponent {
   private readonly injector = inject(Injector);
 
   /** Off, a scenario records nothing and never ends. */
-  protected readonly off = !this.options.telemetry;
+  protected readonly off = labOff(this.options).find(
+    (name) => name === 'telemetry' || name === 'scenarios'
+  );
 
   // The start form.
   protected readonly name = signal('checkout');

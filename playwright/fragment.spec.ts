@@ -101,6 +101,94 @@ for (const { name, path, fragment: locate } of COMPOSITIONS) {
     await press(fragment, 'Sign out');
     await expect(page.locator('.lab-status')).not.toContainText(CARLA);
   });
+
+  test(`the fragment ${name} follows the shell's settings: its event namespace, and which features are off`, async ({
+    page,
+    backend
+  }) => {
+    await openLab(page, path, {
+      identity: { eventNamespace: 'com.acme' },
+      scenarios: { enabled: false },
+      logging: { enabled: false }
+    });
+    await sessionStarted(page);
+    const fragment = locate(page);
+    const readout = fragment.locator('.lab-readout');
+
+    await press(fragment, 'Run a scenario');
+    await expect(readout).toContainText('Nothing sent');
+    await press(fragment, 'Log an error');
+    await expect(readout).toContainText('Nothing sent');
+    await press(fragment, 'Track a BI event');
+    await expect(readout).toContainText('sent to the shell');
+
+    const events = await backend.rumUntil((e) =>
+      e.some((event) => event.details.eventName === 'fragment_button_clicked')
+    );
+    const own = events.filter((e) => !e.type.startsWith('com.amazon.'));
+    expect(own.map((e) => e.type)).toEqual(['com.acme.bi']);
+    expect(await backend.logs()).toEqual([]);
+  });
+
+  test(`the fragment ${name}, closed with a scenario running while the page stays, still sends it and its last log`, async ({
+    page,
+    backend
+  }) => {
+    await openLab(page, path);
+    await sessionStarted(page);
+    const fragment = locate(page);
+
+    await press(fragment, 'Close with a scenario running');
+
+    const closed = fragment.getByText('The embedded application is closed');
+    await expect(closed).toBeFocused();
+    await expect(fragment.locator('h1')).toHaveCount(0);
+    const [scenario] = named(
+      await backend.rumUntil((e) => named(e, 'fragment-scenario').length > 0),
+      'fragment-scenario'
+    );
+    expect(scenario.details).toMatchObject({
+      status: 'abandoned',
+      reason: 'disposed',
+      metadata: { abandonedBy: 'disposed' }
+    });
+    await expect
+      .poll(async () => (await backend.logs()).map((r) => r.message))
+      .toContain('The fragment is closing');
+  });
+
+  test(`a scenario of the shell's goes on in the fragment ${name}, which names it as its parent`, async ({
+    page,
+    backend
+  }) => {
+    await openLab(page, path);
+    await sessionStarted(page);
+    const fragment = locate(page);
+    await expect(fragment.locator('h1')).toBeVisible();
+
+    await press(page, 'Run one across both apps');
+
+    const events = await backend.rumUntil(
+      (e) =>
+        named(e, 'lab-parent').length > 0 &&
+        named(e, 'fragment-scenario').length > 0
+    );
+    const [parent] = named(events, 'lab-parent');
+    const children = named(events, 'fragment-scenario');
+    expect(children).toHaveLength(1);
+    expect(children[0].details).toMatchObject({
+      status: 'success',
+      application: 'Embedded application',
+      parentScenarioId: parent.details.scenarioId
+    });
+    expect(parent.details).toMatchObject({
+      status: 'success',
+      application: 'watchtower-lab'
+    });
+    await expect(fragment.locator('.lab-readout')).toContainText(
+      parent.details.scenarioId
+    );
+  });
 }
 
 /** What a person sees of the embedded application's box: its size, edge and background. */

@@ -8,31 +8,35 @@ import {
   UWT_DEFAULT_BROADCAST_CHANNEL,
   provideUwtTelemetry,
   provideUwtTelemetrySink,
-  withLogging
+  withBIEvents,
+  withLogging,
+  withScenarios
 } from '@absaoss-cps/ngx-ui-watchtower';
-
-declare global {
-  interface Window {
-    __uwtTelemetryChannel?: string;
-  }
-}
+import type { LabShared } from '../../watchtower-lab/src/lab/lab-channel';
 
 /**
- * The shell's channel for this tab, published on the top-level window — as
- * a plain iframe or a Web Fragment, the fragment shares the shell's origin,
- * so `window.top` reaches it. On its own, the default channel.
+ * What the shell publishes on the top-level window for this tab: as a plain
+ * iframe or a Web Fragment, the fragment shares the shell's origin, so
+ * `window.top` reaches it. `undefined` on its own.
  */
-function shellChannel(): string {
+function fromShell<K extends '__uwtTelemetryChannel' | '__labShared'>(
+  key: K
+): Window[K] | undefined {
   try {
-    return window.top?.__uwtTelemetryChannel ?? UWT_DEFAULT_BROADCAST_CHANNEL;
+    return window.top?.[key];
   } catch {
-    return UWT_DEFAULT_BROADCAST_CHANNEL;
+    return undefined;
   }
 }
+
+/** The settings the shell shares; none on its own. */
+export const shared: Partial<LabShared> = fromShell('__labShared') ?? {};
 
 /**
  * The fragment: zoneless, and forwarding everything — events, log records,
- * identity — over the shell's channel, to the shell, which records it.
+ * identity — over the shell's channel, to the shell, which records it. It
+ * must have the shell's event namespace, and turns off the features the shell
+ * does, as the shell records whatever it is sent.
  */
 export const fragmentConfig: ApplicationConfig = {
   providers: [
@@ -42,11 +46,22 @@ export const fragmentConfig: ApplicationConfig = {
       {
         application: 'Embedded application',
         environment: 'lab',
-        version: '1.0.0'
+        version: '1.0.0',
+        eventNamespace: shared.eventNamespace
       },
-      withLogging({ minLevel: 'log', mirrorErrorsToRum: true })
+      withScenarios(shared.scenarios),
+      withBIEvents(shared.bi),
+      withLogging({
+        ...shared.logging,
+        minLevel: 'log',
+        mirrorErrorsToRum: true
+      })
     ),
     provideUwtTelemetrySink('broadcast'),
-    { provide: UWT_BROADCAST_CHANNEL, useFactory: shellChannel }
+    {
+      provide: UWT_BROADCAST_CHANNEL,
+      useFactory: () =>
+        fromShell('__uwtTelemetryChannel') ?? UWT_DEFAULT_BROADCAST_CHANNEL
+    }
   ]
 };

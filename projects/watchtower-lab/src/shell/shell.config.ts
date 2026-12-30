@@ -38,7 +38,7 @@ import {
   labRedaction,
   LabOptions
 } from '../lab/lab-options';
-import { labChannel } from '../lab/lab-channel';
+import { labChannel, labShare } from '../lab/lab-channel';
 import { LabCustomSink } from '../lab/lab-custom.sink';
 import { LabLogApiProvider } from '../lab/lab-log-api.provider';
 import { LabRumCredentialsProvider } from '../lab/lab-rum-credentials.provider';
@@ -221,6 +221,12 @@ const routes: Routes = [
  */
 export const shellConfig = (options: LabOptions): ApplicationConfig => {
   const { identity, scenarios, logging, bi, inspector } = options.config;
+  labShare({
+    eventNamespace: identity?.eventNamespace,
+    scenarios: { enabled: scenarios?.enabled },
+    bi: { enabled: bi?.enabled },
+    logging: { enabled: logging?.enabled }
+  });
 
   return {
     providers: [
@@ -241,7 +247,7 @@ export const shellConfig = (options: LabOptions): ApplicationConfig => {
         withTelemetryEnabled(() => inject(LAB_OPTIONS).telemetry),
         withLogging({ ...LAB_DEFAULTS.logging, ...logging }),
         withScenarios({ ...LAB_DEFAULTS.scenarios, ...scenarios }),
-        withBIEvents(bi),
+        withBIEvents({ ...LAB_DEFAULTS.bi, ...bi }),
         withRedaction({
           ...LAB_DEFAULTS.redaction,
           ...labRedaction(options.config.redaction)

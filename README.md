@@ -148,7 +148,11 @@ a **Results** column beside its buttons — the page's own readout, and what
 it sent, ticked once the mock backend has it. **Embedded apps**: **Iframe**
 and **Web Fragment** (the same second app in a plain iframe, and
 as a [Web Fragment](https://web-fragments.dev) through the server's gateway,
-each forwarding through the shell over the tab's own channel). **Tools**:
+each forwarding through the shell over the tab's own channel, with the
+shell's event namespace, and with the features the shell turns off turned off
+too). There, **Close with a scenario running** ends the second app while the
+page stays, and **Run one across both apps** starts a scenario in the shell
+that the second app goes on with, through `parentScenarioId`. **Tools**:
 **Event Inspector** (every dock, showing the one it is in, event generators,
 and the `--uwt-inspector-inset-*` opt-in on the lab's fixed header and status
 bar) and **On the wire**: what the mock backend actually received.
@@ -219,7 +223,9 @@ The sections are `identity` (`eventNamespace`), `scenarios`, `logging`, `bi`,
 `provideUwtEventInspector` takes: a pattern is a `RegExp` source, and the one
 value transform is `mask-order-ids`. One more, `lab`, is the lab's own:
 `?lab.logBatching=true` makes its log provider batch, and send when the
-library flushes it. A value reads as JSON, or else as text:
+library flushes it. `?scenarios.enabled=false`, and the same for `bi` and
+`logging`, turns one feature off while RUM keeps running: Results and
+Explore's banner then name it. A value reads as JSON, or else as text:
 `?scenarios.emitLifecycleEvents=true`, `?bi.dedupWindowMs=0`,
 `?redaction.scanValuePatterns=["email"]`. **Settings** edits them,
 with a control for each setting — switches, numbers, lists to pick from, lists
@@ -255,7 +261,9 @@ laid over it for the rest, such as `{ "sessionSampleRate": 0 }`.
 and WebKit, checking what the mock backend received against what each page
 sends. It covers every control on every lab page: the whole scenario API, a
 scenario run step by step and `traceScenario`, BI events, logging and log queries, identity, redaction,
-flushing, server rendering and hydration, both fragment pages, two tabs on
+flushing, each feature turned off on its own, server rendering and
+hydration, both fragment pages, an embedded app closed while its scenario runs
+or going on with the shell's, two tabs on
 their own channels or one shared, a custom destination, every broker mode
 and RUM's start-up and refresh, RUM's telemetries, the library's settings
 through the URL, the debug flags, and the Event Inspector's docks,

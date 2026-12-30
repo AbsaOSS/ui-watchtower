@@ -1,4 +1,5 @@
 import {
+  ApplicationRef,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
@@ -12,6 +13,8 @@ import {
   UwtTelemetrySink
 } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonComponent } from 'cps-ui-kit';
+import type { LabAppMessage } from '../../watchtower-lab/src/lab/lab-channel';
+import { shared } from './fragment.config';
 
 const CARLA = '5c8e2f14-1b7d-4a96-9e3c-8d2b7f4a6c10';
 
@@ -46,6 +49,10 @@ const CARLA = '5c8e2f14-1b7d-4a96-9e3c-8d2b7f4a6c10';
           label="Sign out"
           type="outlined"
           (clicked)="sink.setUserId(undefined)" />
+        <cps-button
+          label="Close with a scenario running"
+          type="outlined"
+          (clicked)="close()" />
       </div>
       <pre class="lab-readout">{{ readout() || 'Nothing yet.' }}</pre>
     </section>
@@ -67,6 +74,7 @@ export class FragmentComponent {
 
   private readonly bi = inject(UwtBITelemetryService);
   private readonly scenarios = inject(UwtScenarioTelemetryService);
+  private readonly app = inject(ApplicationRef);
   private readonly loggerService = inject(UwtLoggerService);
   private readonly logger = this.loggerService.getLogger('fragment');
 
@@ -79,25 +87,70 @@ export class FragmentComponent {
         }),
       1000
     );
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    const fromShell = shared.appChannel
+      ? new BroadcastChannel(shared.appChannel)
+      : undefined;
+    fromShell?.addEventListener(
+      'message',
+      ({ data }: MessageEvent<LabAppMessage>) => this.goOn(data.scenarioId)
+    );
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      fromShell?.close();
+    });
   }
 
   protected track(): void {
     this.bi.track('fragment_button_clicked', { at: Date.now() });
-    this.readout.set('fragment_button_clicked sent to the shell.');
+    this.say('bi', 'fragment_button_clicked sent to the shell.');
   }
 
   protected scenario(): void {
-    const scenario = this.scenarios.start({ name: 'fragment-scenario' });
+    this.run();
+    this.say('scenarios', 'fragment-scenario completed and sent to the shell.');
+  }
+
+  /** The shell's scenario, by its id: a scenario itself can't leave its app. */
+  private goOn(parentScenarioId: string): void {
+    this.run(parentScenarioId);
+    this.say(
+      'scenarios',
+      `fragment-scenario completed, with the shell's ${parentScenarioId} as its parent.`
+    );
+  }
+
+  private run(parentScenarioId?: string): void {
+    const scenario = this.scenarios.start({
+      name: 'fragment-scenario',
+      parentScenarioId
+    });
     scenario.step('fetch');
     scenario.step('render');
     scenario.complete();
-    this.readout.set('fragment-scenario completed and sent to the shell.');
+  }
+
+  /**
+   * The application ends while the page stays, as when a shell takes it away:
+   * the library still sends the scenario, as abandoned, and the last log.
+   */
+  protected close(): void {
+    this.scenarios.start({ name: 'fragment-scenario' }).step('fetch');
+    this.logger.log('The fragment is closing');
+    this.app.destroy();
+  }
+
+  /** What was sent, unless its feature is off. */
+  private say(feature: 'scenarios' | 'bi' | 'logging', sent: string): void {
+    this.readout.set(
+      shared[feature]?.enabled === false
+        ? 'Nothing sent: it is off in this run, as in the shell.'
+        : sent
+    );
   }
 
   protected warn(): void {
     this.logger.warn('A warning from the fragment');
-    this.readout.set('Warning sent to the shell, for its log backend.');
+    this.say('logging', 'Warning sent to the shell, for its log backend.');
   }
 
   /** Mirrored to RUM: the shell records it, named for this fragment. */
@@ -105,7 +158,7 @@ export class FragmentComponent {
     this.logger.error('The fragment failed', {
       error: new Error('Fragment boom')
     });
-    this.readout.set('Error sent to the shell, and mirrored to RUM there.');
+    this.say('logging', 'Error sent to the shell, and mirrored to RUM there.');
   }
 
   protected async query(): Promise<void> {

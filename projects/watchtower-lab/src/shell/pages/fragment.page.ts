@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { LabAcrossAppsComponent } from '../../lab/lab-across-apps.component';
 
 @Component({
   selector: 'lab-fragment-page',
+  imports: [LabAcrossAppsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="lab-page">
@@ -20,6 +22,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
           src="/fragment-frame/"
           title="Embedded application"></iframe>
       }
+      <lab-across-apps />
     </section>
   `
 })
