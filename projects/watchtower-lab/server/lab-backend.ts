@@ -8,6 +8,8 @@
 //   POST /api/logs              mock log backend: stores records
 //   GET  /api/logs?…            answers the log provider's query()
 //   GET  /api/data?delay&status a slow or failing endpoint, for HTTP scenarios
+//   GET, POST /api/records?delay&status  a small database, for the scenario
+//                               run step by step: slow or failing, as above
 //   GET  /__lab/rum, /__lab/logs, /__lab/state
 //   GET, POST /__lab/custom     what the lab's custom sink was given
 //   POST /__lab/reset, /__lab/broker-mode, /__lab/telemetries,
@@ -40,6 +42,12 @@ interface LogRecord {
   timestamp?: string;
 }
 
+/** A row of the lab's small database. */
+interface StoredRecord {
+  id: number;
+  storedAt: string;
+}
+
 interface ReceivedEvent {
   id: string;
   receivedAt: string;
@@ -62,6 +70,7 @@ const state: {
   rum: ReceivedEvent[];
   logs: LogRecord[];
   custom: unknown[];
+  records: StoredRecord[];
 } = {
   brokerMode: 'ok',
   brokerCalls: 0,
@@ -70,7 +79,8 @@ const state: {
   batches: 0,
   rum: [],
   logs: [],
-  custom: []
+  custom: [],
+  records: []
 };
 
 /**
@@ -258,6 +268,15 @@ function queryLogs(query: Request['query']): LogRecord[] {
     .slice(-limit);
 }
 
+/** Waits for `?delay`, and gives the `?status` to answer with. */
+async function slowly(
+  req: Request
+): Promise<{ status: number; delay: number }> {
+  const delay = Math.min(Number(req.query.delay) || 0, 30_000);
+  await new Promise((resolve) => setTimeout(resolve, delay));
+  return { status: Number(req.query.status) || 200, delay };
+}
+
 export const labBackend = Router();
 
 // Only the lab's own pages, and the suite, which sends no Origin, change its
@@ -319,12 +338,34 @@ labBackend
 labBackend.get(
   '/api/data',
   promised(async (req, res) => {
-    const delay = Math.min(Number(req.query.delay) || 0, 30_000);
-    const status = Number(req.query.status) || 200;
-    await new Promise((resolve) => setTimeout(resolve, delay));
+    const { status, delay } = await slowly(req);
     res.status(status).json({ status, delay, at: new Date().toISOString() });
   })
 );
+
+labBackend
+  .route('/api/records')
+  .get(
+    promised(async (req, res) => {
+      const { status } = await slowly(req);
+      res.status(status).json(state.records);
+    })
+  )
+  .post(
+    promised(async (req, res) => {
+      const { status } = await slowly(req);
+      if (status >= 400) {
+        res.status(status).json({ error: 'not stored (asked for by the lab)' });
+        return;
+      }
+      const record: StoredRecord = {
+        id: (state.records.at(-1)?.id ?? 0) + 1,
+        storedAt: new Date().toISOString()
+      };
+      keep(state.records, [record]);
+      res.status(status).json(record);
+    })
+  );
 
 labBackend.get('/__lab/rum', (_req, res) => {
   res.json({ batches: state.batches, events: state.rum });
@@ -347,7 +388,13 @@ labBackend.get('/__lab/state', (_req, res) => {
 });
 
 labBackend.post('/__lab/reset', (_req, res) => {
-  Object.assign(state, { batches: 0, rum: [], logs: [], custom: [] });
+  Object.assign(state, {
+    batches: 0,
+    rum: [],
+    logs: [],
+    custom: [],
+    records: []
+  });
   labClearServerSends();
   res.status(204).end();
 });

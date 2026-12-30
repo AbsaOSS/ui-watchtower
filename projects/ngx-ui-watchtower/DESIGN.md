@@ -2317,7 +2317,12 @@ as JSON; its **Copy event** puts that one payload on the clipboard.
 
 An open row offers to **Filter by** its key values: a BI event's name and
 feature, a scenario's or step's name and status, a log's logger and level.
-An error mirrored to RUM links to the log event it came from, and the log
+**Same scenario**, on a scenario, a step or a BI event sent within one,
+shows the whole group: that scenario's steps, record, BI events and logs,
+and the scenarios it is the parent of. On a log it reads **Same correlation
+id**. It searches every kind for the id, in place of the filters set before.
+With `emitLifecycleEvents` on, the steps are there while the scenario still
+runs. An error mirrored to RUM links to the log event it came from, and the log
 event back to it. Following a link turns to that event's page, opens it and
 moves focus to its payload, clearing the search and filters first if they
 hide it.

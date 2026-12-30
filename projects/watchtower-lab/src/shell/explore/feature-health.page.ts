@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { Subject, switchMap } from 'rxjs';
 import {
   traceScenario,
@@ -28,7 +29,7 @@ http.get('/api/search').pipe(
 /** Explore: scenarios, as the health of a feature: does it work, and how fast. */
 @Component({
   selector: 'lab-feature-health-page',
-  imports: [CpsButtonComponent, LabTopicComponent],
+  imports: [CpsButtonComponent, LabTopicComponent, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <lab-topic
@@ -55,7 +56,12 @@ http.get('/api/search').pipe(
             type="outlined"
             (clicked)="tooLong()" />
         </div>
-        <p>Takes too long ends by itself after 2 seconds, as timed out.</p>
+        <p>
+          Takes too long ends by itself after 2 seconds, as timed out.
+          <a routerLink="/scenarios" queryParamsHandling="preserve"
+            >Run one yourself, step by step</a
+          >
+        </p>
       </div>
       <div class="lab-card">
         <h2>A search box</h2>

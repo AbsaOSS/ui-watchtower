@@ -153,6 +153,19 @@ each forwarding through the shell over the tab's own channel). **Tools**:
 and the `--uwt-inspector-inset-*` opt-in on the lab's fixed header and status
 bar) and **On the wire**: what the mock backend actually received.
 
+**Scenarios** starts with one run step by step: **Start scenario**, with a
+time limit or **No limit** (and, under **More options**, everything else
+`start()` takes), then add to it while it runs: steps that insert or read a
+record in the mock backend, or stay open until ended by hand, repeated work,
+and data. A timeline shows each step as it opens and closes, and its line
+fills towards the time limit beside a countdown; Results shows `toRecord()`
+as it changes. **Complete**, **Fail**, **Incomplete** or **Cancel** ends it,
+or the library does when its time is up. It keeps running on the lab's other
+pages, with a dot beside Scenarios in the nav; a reload ends it. **Send an
+event as each step closes** (`emitLifecycleEvents`) lets the Event Inspector
+follow it live, and its **Same scenario** shows that one's events alone. There
+is no pause, as the library has none.
+
 **Settings**, opened from the header's gear, and closed by it again, sets
 up the run every page shares. It takes the whole page, the lab's nav giving way to its own: a page
 per section, listed beside it by area, each saying where its settings are
@@ -240,8 +253,8 @@ laid over it for the rest, such as `{ "sessionSampleRate": 0 }`.
 
 `npm run e2e` builds the lab and runs the suite in `playwright/` on Chromium
 and WebKit, checking what the mock backend received against what each page
-sends. It covers every control on every lab page: the whole scenario API and
-`traceScenario`, BI events, logging and log queries, identity, redaction,
+sends. It covers every control on every lab page: the whole scenario API, a
+scenario run step by step and `traceScenario`, BI events, logging and log queries, identity, redaction,
 flushing, server rendering and hydration, both fragment pages, two tabs on
 their own channels or one shared, a custom destination, every broker mode
 and RUM's start-up and refresh, RUM's telemetries, the library's settings

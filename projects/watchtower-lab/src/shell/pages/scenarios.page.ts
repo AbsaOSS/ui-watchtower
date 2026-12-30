@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   signal
 } from '@angular/core';
@@ -13,24 +14,29 @@ import {
   UwtScenarioTelemetryService
 } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonComponent } from 'cps-ui-kit';
+import { LabLiveScenarioComponent } from '../../lab/lab-live-scenario.component';
+import { LabLiveScenario } from '../../lab/lab-live-scenario.service';
 import { LabResultsComponent } from '../../lab/lab-results.component';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 @Component({
   selector: 'lab-scenarios-page',
-  imports: [CpsButtonComponent, LabResultsComponent],
+  imports: [CpsButtonComponent, LabLiveScenarioComponent, LabResultsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="lab-page lab-page--results">
       <h1>Scenarios</h1>
       <p>
-        Each settled scenario's record appears in Results, as the sink receives
-        it.
+        Run one step by step, or press a ready-made one. Each settled scenario's
+        record appears in Results, as the sink receives it.
       </p>
       <div class="lab-page__cards">
+        <lab-live-scenario />
+
+        <h2 class="lab-page__part">Ready-made scenarios</h2>
         <div class="lab-card">
-          <h2>Settling</h2>
+          <h3>Settling</h3>
           <div class="lab-actions">
             <cps-button
               label="Complete, with 3 steps"
@@ -52,7 +58,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
         </div>
 
         <div class="lab-card">
-          <h2>Timing</h2>
+          <h3>Timing</h3>
           <div class="lab-actions">
             <cps-button label="Backdated by 1.5 s" (clicked)="backdated()" />
             <cps-button
@@ -63,7 +69,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
         </div>
 
         <div class="lab-card">
-          <h2>HTTP, with traceScenario</h2>
+          <h3>HTTP, with traceScenario</h3>
           <p>
             Search cancels the search in flight (switchMap): click it several
             times quickly, and only the last one completes; the others settle as
@@ -83,22 +89,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
         </div>
 
         <div class="lab-card">
-          <h2>A running scenario</h2>
-          <div class="lab-actions">
-            <cps-button label="Start" (clicked)="startRunning()" />
-            <cps-button
-              label="Show toRecord()"
-              type="outlined"
-              (clicked)="showRunning()" />
-            <cps-button
-              label="Complete it"
-              type="outlined"
-              (clicked)="completeRunning()" />
-          </div>
-        </div>
-
-        <div class="lab-card">
-          <h2>The rest of the scenario API</h2>
+          <h3>The rest of the scenario API</h3>
           <div class="lab-actions">
             <cps-button label="Steps with detail" (clicked)="detailed()" />
             <cps-button
@@ -117,7 +108,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
         </div>
 
         <div class="lab-card">
-          <h2>Active scenarios</h2>
+          <h3>Active scenarios</h3>
           <div class="lab-actions">
             <cps-button label="Start a long one" (clicked)="startLong()" />
             <cps-button
@@ -132,7 +123,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
         </div>
 
         <div class="lab-card">
-          <h2>traceScenario's options</h2>
+          <h3>traceScenario's options</h3>
           <div class="lab-actions">
             <cps-button
               label="outcome, from the response"
@@ -149,6 +140,16 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
         </div>
       </div>
       <lab-results>
+        @if (live.phase() === 'running') {
+          <h3>The record so far, from toRecord()</h3>
+          <pre
+            class="lab-readout"
+            tabindex="0"
+            role="region"
+            aria-label="The record so far"
+            >{{ sofar() }}</pre>
+          <h3>Last result</h3>
+        }
         <pre
           class="lab-readout"
           tabindex="0"
@@ -160,12 +161,20 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   `
 })
 export class ScenariosPage {
-  protected readonly readout = signal('');
+  protected readonly live = inject(LabLiveScenario);
+  protected readonly sofar = computed(() =>
+    JSON.stringify(this.live.record(), null, 2)
+  );
+
+  /** The last result: the live scenario's, if it ended on another page. */
+  protected readonly readout = signal(
+    this.live.phase() === 'ended' ? this.sofar() : ''
+  );
+
   protected readonly searches = new Subject<number>();
 
   private readonly scenarios = inject(UwtScenarioTelemetryService);
   private readonly http = inject(HttpClient);
-  private running?: UwtScenario;
   private long?: UwtScenario;
 
   constructor() {
@@ -251,25 +260,6 @@ export class ScenariosPage {
       .get('/api/data', { params: { status: 500 } })
       .pipe(traceScenario(scenario))
       .subscribe({ error: () => undefined });
-  }
-
-  protected startRunning(): void {
-    this.running = this.scenarios.start({ name: 'lab-happy-path' });
-    this.running.step('fetch');
-    this.showRunning();
-  }
-
-  protected showRunning(): void {
-    this.readout.set(
-      this.running
-        ? JSON.stringify(this.running.toRecord(), null, 2)
-        : 'Start a scenario first.'
-    );
-  }
-
-  protected completeRunning(): void {
-    this.running?.complete();
-    this.running = undefined;
   }
 
   protected detailed(): void {

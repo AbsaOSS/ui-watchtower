@@ -27,6 +27,7 @@ import { UwtEventInspectorService } from '@absaoss-cps/ngx-ui-watchtower/event-i
 import { LabActivity } from '../lab/lab-activity.service';
 import { LabLayout } from '../lab/lab-layout.service';
 import { LabRumCredentialsProvider } from '../lab/lab-rum-credentials.provider';
+import { LabLiveScenario } from '../lab/lab-live-scenario.service';
 import { LabReturnPage } from '../lab/lab-return-page';
 import { LabRunBannerComponent } from '../lab/lab-run-banner.component';
 import { ANNA, LAB_USER_NAMES } from '../lab/lab-users';
@@ -237,8 +238,18 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
                         routerLinkActive="active"
                         [routerLinkActiveOptions]="{ exact: true }"
                         ariaCurrentWhenActive="page"
-                        >{{ page.label }}</a
-                      >
+                        >{{ page.label }}
+                        @if (
+                          page.path === 'scenarios' &&
+                          live.phase() === 'running'
+                        ) {
+                          <span class="lab-nav__running"
+                            ><span class="cps-sr-only"
+                              >(one is running)</span
+                            ></span
+                          >
+                        }
+                      </a>
                     </li>
                   }
                 </ul>
@@ -289,6 +300,7 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
 export class ShellComponent {
   protected readonly options = inject(LAB_OPTIONS);
   protected readonly customConfig = Object.keys(this.options.config).length > 0;
+  protected readonly live = inject(LabLiveScenario);
   protected readonly wire = inject(LabWire);
   protected readonly inspector = inject(UwtEventInspectorService);
   protected readonly identity = signal<{ sessionId?: string; userId?: string }>(

@@ -869,6 +869,486 @@ html.lab-insets {
   }
 }
 
+// A heading over the cards after it, whose own are a level down but look alike.
+.lab-page__part {
+  margin: 0.5rem 0 0;
+  font-size: 1.1rem;
+
+  ~ .lab-card h3 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+}
+
+// The scenario run step by step: a card in parts, a line between them.
+.lab-live {
+  border: 0.0625rem solid var(--cps-color-line-mid);
+  border-radius: 0.5rem;
+  background-color: #fff;
+
+  h2 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  p {
+    margin: 0;
+    color: var(--cps-text-secondary);
+    font-size: 0.9rem;
+  }
+
+  // Focused by the page, as the controls before it go: a place, not a control.
+  h2:focus {
+    outline: none;
+  }
+
+  // Lined up with the boxes, whose labels are above them.
+  cps-checkbox {
+    padding-bottom: 0.5rem;
+  }
+}
+
+.lab-live__part {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 1rem 1.25rem;
+
+  + .lab-live__part {
+    border-top: 0.0625rem solid var(--cps-color-line-light);
+  }
+}
+
+.lab-live__form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.lab-live__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  // Beside a full-width neighbour, a field may shrink to the card.
+  min-width: 0;
+
+  > * {
+    max-width: 100%;
+  }
+}
+
+.lab-live__more {
+  padding: 0.75rem 1rem 1rem;
+  border-radius: 0.5rem;
+  background-color: #f8fafc;
+}
+
+.lab-live__options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.5rem;
+
+  // Its text in line with the card's, past the button's own padding.
+  > cps-button:first-child {
+    margin-left: -1rem;
+  }
+}
+
+.lab-live .lab-live__problem {
+  color: var(--cps-color-error);
+}
+
+.lab-live__bar {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+
+  h2 {
+    font-size: 1.25rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+.lab-live__about {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+// The time, as large as it matters. Its digits keep their width.
+.lab-live .lab-live__clock {
+  padding: 0.125rem 1rem;
+  border-radius: 0.5rem;
+  background-color: var(--cps-color-bg-mid);
+  color: var(--cps-color-text-darkest);
+  font-variant-numeric: tabular-nums;
+
+  strong {
+    font-size: 2rem;
+    line-height: 1.25;
+  }
+}
+
+.lab-live .lab-live__clock--low {
+  background-color: var(--cps-color-warn-highlighten);
+  color: var(--cps-color-warn-darken4);
+}
+
+// How a scenario or a step stands. The word says it; the colour repeats it.
+.lab-live__word {
+  color: var(--cps-color-text-medium);
+  font-weight: 700;
+}
+
+.lab-live__word--running,
+.lab-live__word--open {
+  color: var(--cps-color-calm);
+}
+
+.lab-live__word--success {
+  color: var(--cps-color-success-darken3);
+}
+
+.lab-live__word--failure {
+  color: var(--cps-color-error-darken1);
+}
+
+.lab-live__word--timeout {
+  color: var(--cps-color-warn-darken4);
+}
+
+.lab-live h2 .lab-live__word {
+  margin-left: 0.25rem;
+  padding: 0 0.625rem;
+  border: 0.0625rem solid currentcolor;
+  border-radius: 1rem;
+  font-size: 0.875rem;
+  vertical-align: 0.125rem;
+  white-space: nowrap;
+}
+
+.lab-live__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  padding: 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+
+  li {
+    padding: 0.0625rem 0.625rem;
+    border-radius: 0.75rem;
+    background-color: var(--cps-color-bg-mid);
+    color: var(--cps-color-text-darkest);
+    overflow-wrap: anywhere;
+  }
+}
+
+.lab-live__whole {
+  gap: 0.5rem;
+  font-size: 0.9rem;
+
+  > div {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  dt {
+    color: var(--cps-text-secondary);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+// What to add next, in the stretch of time still ahead.
+.lab-live__next {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border: 0.0625rem dashed var(--cps-color-line-darkest);
+  border-radius: 0.5rem;
+  background-color: var(--cps-color-bg-lightest);
+}
+
+// A line through time, top to bottom: when, the line's points, and what.
+.lab-timeline {
+  --line: var(--cps-color-calm);
+
+  margin: 0;
+  padding: 1.25rem 1.25rem 1.5rem 0.5rem;
+  border-top: 0.0625rem solid var(--cps-color-line-light);
+  list-style: none;
+}
+
+.lab-timeline--low {
+  --line: var(--cps-color-warn-darken3);
+}
+
+.lab-timeline__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3.25rem 2rem minmax(0, 1fr);
+  gap: 0 0.75rem;
+
+  &:not(:last-child) {
+    padding-bottom: 1.25rem;
+
+    // The line down to the next point, under both dots.
+    &::before {
+      content: '';
+      position: absolute;
+      top: 1rem;
+      bottom: -1rem;
+      left: 4.75rem;
+      width: 0.5rem;
+      background-color: var(--cps-color-calm);
+    }
+  }
+}
+
+.lab-timeline__time {
+  padding-top: 0.375rem;
+  color: var(--cps-text-secondary);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.lab-timeline__dot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0.1875rem solid var(--dot, var(--cps-color-calm));
+  border-radius: 50%;
+  background-color: var(--dot, var(--cps-color-calm));
+  color: #fff;
+
+  path {
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+
+    &[fill] {
+      fill: currentcolor;
+      stroke: none;
+    }
+  }
+}
+
+.lab-timeline__dot--success {
+  --dot: var(--cps-color-success-darken2);
+}
+
+.lab-timeline__dot--failure {
+  --dot: var(--cps-color-error);
+}
+
+.lab-timeline__dot--timeout {
+  --dot: var(--cps-color-warn-darken3);
+}
+
+.lab-timeline__dot--abandoned,
+.lab-timeline__dot--incomplete {
+  --dot: var(--cps-color-text-mild);
+}
+
+.lab-timeline__dot--open {
+  background-color: #fff;
+}
+
+// Not reached yet: hollow.
+.lab-timeline__dot--ahead {
+  border-color: var(--line);
+  background-color: #fff;
+  color: var(--line);
+}
+
+.lab-timeline__body {
+  min-width: 0;
+  padding-top: 0.25rem;
+}
+
+.lab-timeline__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.5rem 1rem 0.75rem;
+  border: 0.0625rem solid var(--cps-color-line-mid);
+  border-radius: 0.5rem;
+}
+
+.lab-live .lab-timeline__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+  color: var(--cps-color-text-dark);
+
+  strong {
+    color: var(--cps-color-text-darkest);
+    font-size: 1.05rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+.lab-timeline__took {
+  font-variant-numeric: tabular-nums;
+}
+
+.lab-timeline__delivery {
+  margin-left: auto;
+  color: var(--cps-text-secondary);
+  font-size: 0.875rem;
+}
+
+// The time still ahead: the line fills through it, `--at` percent so far,
+// with the time so far beside its end.
+.lab-timeline__row--now {
+  padding-bottom: 1.75rem;
+
+  &::before {
+    display: none;
+  }
+
+  .lab-timeline__time {
+    position: relative;
+  }
+}
+
+.lab-timeline__now {
+  position: absolute;
+  top: calc(var(--at) * 1%);
+  right: -0.25rem;
+  padding: 0 0.4375rem;
+  border-radius: 0.625rem;
+  background-color: var(--line);
+  color: #fff;
+  font-weight: 700;
+  transform: translateY(calc(var(--at) * -1%));
+}
+
+.lab-timeline__track {
+  position: relative;
+  // From the point above to the one below, over the row's own padding.
+  margin: -0.25rem 0 -2.75rem 0.75rem;
+  width: 0.5rem;
+  overflow: hidden;
+  background-color: var(--cps-color-line-light);
+}
+
+.lab-timeline__fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(var(--at) * 1%);
+  border-radius: 0 0 0.25rem 0.25rem;
+  background: var(--line)
+    repeating-linear-gradient(
+      135deg,
+      rgb(255 255 255 / 22%) 0 0.375rem,
+      transparent 0.375rem 0.75rem
+    );
+  background-size: 0.5rem 1.0625rem;
+  transition: height 0.1s linear;
+  animation: lab-timeline-flow 1.2s linear infinite;
+}
+
+// No limit to fill towards: dots move along it instead.
+.lab-timeline__fill--endless {
+  height: 100%;
+  background: #fff
+    radial-gradient(circle, var(--line) 0.1875rem, transparent 0.21875rem);
+  background-size: 0.5rem 1.0625rem;
+}
+
+@keyframes lab-timeline-flow {
+  from {
+    background-position: 0 0;
+  }
+
+  to {
+    background-position: 0 1.0625rem;
+  }
+}
+
+.lab-timeline__limit {
+  font-variant-numeric: tabular-nums;
+}
+
+.lab-timeline--low .lab-timeline__limit {
+  color: var(--cps-color-warn-darken4);
+}
+
+// Beside Scenarios in the nav, while one runs.
+.lab-nav__running {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: 0.375rem;
+  border-radius: 50%;
+  background-color: var(--cps-color-calm);
+}
+
+// The line still fills, as it tells the time; nothing else moves.
+@media (prefers-reduced-motion: reduce) {
+  .lab-timeline__fill,
+  .lab-timeline cps-progress-circular * {
+    animation: none;
+  }
+}
+
+// Forced colours drop the backgrounds the line and the dots are made of.
+@media (forced-colors: active) {
+  .lab-timeline__row:not(:last-child)::before,
+  .lab-timeline__fill {
+    background: CanvasText;
+  }
+
+  .lab-timeline__track,
+  .lab-nav__running {
+    border: 0.0625rem solid CanvasText;
+  }
+
+  .lab-nav__running {
+    background-color: CanvasText;
+  }
+}
+
+// A phone: less room for the times, more for what happened.
+@container lab-main (max-width: 36rem) {
+  .lab-timeline {
+    padding-right: 1rem;
+    padding-left: 0;
+  }
+
+  .lab-timeline__row {
+    grid-template-columns: 2.5rem 2rem minmax(0, 1fr);
+    gap: 0 0.5rem;
+
+    &:not(:last-child)::before {
+      left: 3.75rem;
+    }
+  }
+
+  .lab-live__next {
+    padding: 0.75rem;
+  }
+}
+
 .lab-results {
   display: flex;
   flex-direction: column;

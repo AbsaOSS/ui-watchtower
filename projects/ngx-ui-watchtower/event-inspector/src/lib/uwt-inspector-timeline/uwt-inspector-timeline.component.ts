@@ -227,6 +227,16 @@ export class UwtInspectorTimelineComponent {
   }
 
   /**
+   * Shows every event with a scenario's id, whatever its kind. A search, as
+   * the id is in a different field of a step, a log and a child scenario.
+   */
+  protected showSame(id: string): void {
+    this.store.clearFilters();
+    this.store.setKind('all');
+    this.store.setText(id);
+  }
+
+  /**
    * Shows an event's row, open: clears the search and filters if they hide
    * it, turns to its page, opens it, and moves focus to its payload.
    */

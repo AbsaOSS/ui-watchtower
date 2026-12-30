@@ -178,12 +178,25 @@
             <dd>#{{ row.sequence }}, {{ row.entry.sizeChars }} characters</dd>
           </div>
         </dl>
-        @if (row.filterBy.length > 0) {
+        @if (row.id || row.filterBy.length > 0) {
           <div
             class="uwt-inspector-timeline__filter-by"
             role="group"
             aria-label="Filter by">
             <span aria-hidden="true">Filter by</span>
+            @if (row.id) {
+              <cps-button
+                type="borderless"
+                size="xsmall"
+                icon="filter-funnel"
+                [label]="
+                  row.entry.event.kind === 'log'
+                    ? 'Same correlation id'
+                    : 'Same scenario'
+                "
+                (clicked)="showSame(row.id)">
+              </cps-button>
+            }
             @for (field of row.filterBy; track field.path) {
               <cps-button
                 type="borderless"

@@ -244,7 +244,8 @@ function parseConfig(params: URLSearchParams): LabConfig {
   );
 }
 
-function fromQuery(text: string): unknown {
+/** Text as a value: JSON if it reads as such, or else the text itself. */
+export function fromQuery(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {

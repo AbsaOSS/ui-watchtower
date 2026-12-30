@@ -288,6 +288,128 @@ describe('UwtInspectorTimelineComponent', () => {
       ]);
     });
 
+    describe('events of the same scenario', () => {
+      const bi = (eventName: string, scenarioId?: string) =>
+        monitor.publish({
+          kind: 'bi',
+          eventType: 'com.uwt.bi',
+          payload: { eventName, eventTime: '', application: 'app', scenarioId },
+          destination: 'sink',
+          origin
+        })!;
+      const step = (scenarioId: string) =>
+        monitor.publish({
+          kind: 'scenario-step',
+          eventType: 'com.uwt.scenario.step',
+          payload: {
+            scenarioId,
+            scenarioName: 'checkout',
+            name: 'pay',
+            startOffset: 0,
+            status: 'success'
+          },
+          destination: 'sink',
+          origin
+        })!;
+      const record = (scenarioId: string, parentScenarioId?: string) =>
+        monitor.publish({
+          kind: 'scenario',
+          eventType: 'com.uwt.scenario',
+          payload: {
+            scenarioId,
+            parentScenarioId,
+            scenarioName: 'checkout',
+            application: 'app',
+            startTime: '',
+            delta: 1,
+            elapsed: 1,
+            status: 'success',
+            stepCount: 1,
+            steps: []
+          },
+          destination: 'sink',
+          origin
+        })!;
+      const log = (correlationId?: string) =>
+        monitor.publish({
+          kind: 'log',
+          payload: {
+            timestamp: '',
+            level: 'log',
+            message: 'Paid',
+            application: 'app',
+            environment: 'test',
+            version: '1',
+            correlationId
+          },
+          destination: 'log-provider',
+          origin
+        })!;
+      const shown = () => store.filtered().map(({ event }) => event.sequence);
+
+      it('should show every event of that scenario, and of no other', () => {
+        const mine = [
+          step('id-1'),
+          bi('paid', 'id-1'),
+          log('id-1'),
+          record('id-1'),
+          record('id-3', 'id-1')
+        ];
+        step('id-2');
+        record('id-2');
+        bi('unrelated');
+        settle();
+        open(mine[0]);
+
+        buttonIn(mine[0], 'Same scenario')?.click();
+        fixture.detectChanges();
+
+        expect(shown()).toEqual([...mine].reverse());
+      });
+
+      it('should replace the filters and the kind shown', () => {
+        const sequence = step('id-1');
+        const logged = log('id-1');
+        settle();
+        store.setKind('scenario');
+        store.setText('checkout');
+        store.addFilter({ path: 'name', operator: 'equals', value: 'pay' });
+        fixture.detectChanges();
+        open(sequence);
+
+        buttonIn(sequence, 'Same scenario')?.click();
+
+        expect(store.kind()).toBe('all');
+        expect(store.filters()).toEqual({ text: 'id-1', fields: [] });
+        expect(shown()).toEqual([logged, sequence]);
+      });
+
+      it('should name what a log shares, its correlation id', () => {
+        const logged = log('id-1');
+        const sequence = step('id-1');
+        log('id-2');
+        settle();
+        open(logged);
+
+        expect(buttonIn(logged, 'Same scenario')).toBeUndefined();
+        buttonIn(logged, 'Same correlation id')?.click();
+
+        expect(shown()).toEqual([sequence, logged]);
+      });
+
+      it('should not be offered without an id', () => {
+        const event = bi('unrelated');
+        const logged = log();
+        settle();
+        open(event);
+        open(logged);
+
+        expect(detail(event)?.textContent).toContain('Filter by');
+        expect(detail(event)?.textContent).not.toContain('Same');
+        expect(detail(logged)?.textContent).not.toContain('Same');
+      });
+    });
+
     it('should take an error to its log event, open on its page, and back', () => {
       const { log, error } = mirror();
       open(error);

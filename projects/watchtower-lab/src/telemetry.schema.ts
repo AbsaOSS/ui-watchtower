@@ -37,6 +37,10 @@ declare module '@absaoss-cps/ngx-ui-watchtower' {
     'review-cart': true;
     pay: true;
     confirm: true;
+    // The scenario run step by step: what its steps suggest.
+    'insert-record': true;
+    'read-records': true;
+    'format-row': true;
   }
   interface UwtBIEventNames {
     lab_button_clicked: true;
