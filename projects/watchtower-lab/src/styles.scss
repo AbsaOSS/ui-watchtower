@@ -1852,13 +1852,49 @@ html.lab-insets {
   transform-origin: 128px 128px;
 }
 
+// The light falls from the top of the whole eye to its bottom, so the lids are
+// the same colour where they meet. It is squeezed flat with a lid, so it fades
+// as that closes, or it would show as two stripes.
+#lab-emblem-upper-lid stop {
+  &:first-child {
+    stop-color: color-mix(
+      in srgb,
+      #ffcda5 calc(var(--lab-eye-open) * 100%),
+      #ffb57b
+    );
+  }
+
+  &:last-child {
+    stop-color: color-mix(
+      in srgb,
+      #ffb57b calc(var(--lab-eye) * 100%),
+      #cc9162
+    );
+  }
+}
+
+// It takes the top level's colour on its way there.
+#lab-emblem-lower-lid stop {
+  --color: color-mix(in srgb, #ffb57b calc(var(--lab-eye) * 100%), #f52d28);
+
+  stop-color: var(--color);
+
+  &:last-child {
+    stop-color: color-mix(
+      in srgb,
+      #cc9162 calc(var(--lab-eye) * var(--lab-eye-open) * 100%),
+      var(--color)
+    );
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .lab-emblem {
     animation: lab-emblem-eye 2.2s backwards;
   }
 
   .lab-emblem__lower-lid {
-    animation: lab-emblem-lower-lid 2.2s backwards;
+    animation: lab-emblem-lower-lid 2.5s;
   }
 
   .lab-emblem__level {
@@ -1870,9 +1906,9 @@ html.lab-insets {
       }
     }
 
-    // The lower lid, landed: there at once.
+    // Over the lower lid, which has landed there.
     &:nth-last-of-type(4) {
-      animation-duration: 1ms;
+      animation-name: lab-emblem-top-level;
     }
   }
 
@@ -1933,18 +1969,16 @@ html.lab-insets {
   }
 }
 
-// It takes the level's colour on its way there.
 @keyframes lab-emblem-lower-lid {
-  0%,
-  70% {
-    stroke: #ffb57b;
+  from,
+  to {
     visibility: visible;
   }
+}
 
-  95%,
-  100% {
-    stroke: #f52d28;
-    visibility: visible;
+@keyframes lab-emblem-top-level {
+  from {
+    opacity: 0;
   }
 }
 

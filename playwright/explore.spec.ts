@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, named, openLab, press, test } from './lab';
 import type { Page } from './lab';
 
@@ -131,14 +132,35 @@ test("with less motion asked for, Home's logo is there at once, still", async ({
     '1'
   );
 
-  // Drawn in the page, so that it can move: the same shapes as the file's.
-  const file = await (
-    await page.request.get('/assets/logo/logo-mark.svg')
-  ).text();
-  const shapes = await logo
-    .locator('path:not(.lab-emblem__lower-lid, .lab-emblem__wave)')
-    .evaluateAll((paths) => paths.map((path) => path.getAttribute('d')));
-  expect(shapes).toEqual([...file.matchAll(/ d="([^"]+)"/g)].map((m) => m[1]));
+  // Drawn in the page, so that it can move: the same picture as the file's,
+  // without the name under its mark. Both in the page, as WebKit draws the
+  // shadow of an image file coarsely.
+  const file = readFileSync('assets/logo/logo-stacked-light.svg', 'utf8');
+  const mark = file.replace(
+    'viewBox="0 0 560 244" width="560" height="244"',
+    'viewBox="200 0 158.72 158.72" style="flex: none; width: 8rem"'
+  );
+  const shots = [await logo.screenshot()];
+  await logo.evaluate((svg, source) => (svg.outerHTML = source), mark);
+  shots.push(await page.locator('.lab-hero > svg').screenshot());
+  const different = await page.evaluate(
+    async (pictures) => {
+      const [one, other] = await Promise.all(
+        pictures.map(async (picture) => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${picture}`;
+          await image.decode();
+          const { width, height } = image;
+          const canvas = new OffscreenCanvas(width, height).getContext('2d')!;
+          canvas.drawImage(image, 0, 0);
+          return canvas.getImageData(0, 0, width, height).data;
+        })
+      );
+      return one.filter((value, i) => Math.abs(value - other[i]) > 24).length;
+    },
+    shots.map((shot) => shot.toString('base64'))
+  );
+  expect(different).toBe(0);
 });
 
 test('scenarios, BI events and logs have a section of their own, in both areas', async ({
