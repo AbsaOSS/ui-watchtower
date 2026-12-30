@@ -117,7 +117,7 @@ describe('UwtInspectorPaneComponent', () => {
     expect(document.body.style.paddingLeft).toBe('7px');
   });
 
-  it('should open at its remembered size, within 30rem and 80% of the width', () => {
+  it('should open at its remembered size, within 17.5rem and 80% of the width', () => {
     localStorage.setItem(
       UWT_INSPECTOR_PREFERENCES_KEY,
       JSON.stringify({ paneSize: { right: 2000 } })
@@ -131,7 +131,7 @@ describe('UwtInspectorPaneComponent', () => {
       JSON.stringify({ paneSize: { right: 100 } })
     );
     open('right');
-    expect(host().style.width).toBe('480px');
+    expect(host().style.width).toBe('280px');
   });
 
   it('should resize with the arrow keys, and remember the size', () => {
@@ -185,7 +185,7 @@ describe('UwtInspectorPaneComponent', () => {
       'Resize the Event Inspector'
     );
     expect(handle().getAttribute('aria-valuenow')).toBe('512');
-    expect(handle().getAttribute('aria-valuemin')).toBe('480');
+    expect(handle().getAttribute('aria-valuemin')).toBe('280');
     expect(handle().getAttribute('aria-valuemax')).toBe('819');
   });
 });

@@ -13,8 +13,8 @@ import { UwtInspectorPaneSide } from '../uwt-inspector.models/uwt-inspector.mode
 import { UwtInspectorComponent } from '../uwt-inspector/uwt-inspector.component';
 import { UwtInspectorPreferenceStorage } from '../uwt-inspector-preferences/uwt-inspector-preferences';
 
-/** Narrowest a left or right pane gets, in rem, so its tables stay usable. */
-const SIDE_MIN_REM = 30;
+/** Narrowest a left or right pane gets, in rem. */
+const SIDE_MIN_REM = 17.5;
 /** Lowest a bottom pane gets, in rem. */
 const BOTTOM_MIN_REM = 12;
 /** A pane never takes more than this share of the viewport. */

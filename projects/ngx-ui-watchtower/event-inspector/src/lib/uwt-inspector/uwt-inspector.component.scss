@@ -126,6 +126,7 @@
 }
 
 .uwt-inspector__dot {
+  flex-shrink: 0;
   width: 0.5rem;
   height: 0.5rem;
   border-radius: var(--cps-radius-full, 50%);

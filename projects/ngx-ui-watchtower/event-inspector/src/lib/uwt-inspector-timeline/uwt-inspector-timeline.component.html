@@ -83,7 +83,7 @@
           row.time.slice(8)
         }}</span>
       </td>
-      <td>{{ row.kind }}</td>
+      <td class="uwt-inspector-timeline__kind">{{ row.kind }}</td>
       <td [attr.title]="row.name || null">
         @if (row.forwardedFrom) {
           <span class="uwt-inspector-timeline__forwarded"

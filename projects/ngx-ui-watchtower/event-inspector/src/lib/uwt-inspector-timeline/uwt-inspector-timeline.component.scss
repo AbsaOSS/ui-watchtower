@@ -185,6 +185,27 @@ td {
   }
 }
 
+// Narrower still: the Kind column goes, as the buttons above the table choose
+// the kind, and those buttons, which don't wrap, stand in two rows of two.
+// Important, as cps-button-toggle's own rules are the more specific.
+@container (max-width: 24rem) {
+  .uwt-inspector-timeline__kind {
+    display: none;
+  }
+
+  :host ::ng-deep .cps-btn-toggle-content {
+    display: grid !important;
+    grid-template-columns: auto auto;
+    gap: 0.25rem;
+  }
+
+  :host ::ng-deep .cps-btn-toggle-content-option {
+    flex: 1;
+    border: 0.0625rem solid var(--cps-color-text-lightest) !important;
+    border-radius: 0.25rem !important;
+  }
+}
+
 // Forced colours drop the fill that marks the kind shown: it takes the
 // system's selection colours instead. Important, as cps-button-toggle's
 // own rule is the more specific.

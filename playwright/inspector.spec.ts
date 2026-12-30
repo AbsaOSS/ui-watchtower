@@ -505,6 +505,60 @@ test('shows every kind in one timeline, and any shape — an unrecognised type, 
   await expect(timeline).toContainText('Large payload: showing the first');
 });
 
+test('at its narrowest a pane fits its content, with nothing to scroll sideways', async ({
+  page
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'ngx-ui-watchtower.eventInspector',
+      JSON.stringify({ paneSize: { right: 280 } })
+    )
+  );
+  await page.reload();
+  await press(page, 'Right pane');
+  const pane = page.locator('uwt-inspector-pane');
+  await press(page, 'One of each kind');
+  await press(page, 'A burst of 600 BI events');
+  await expect(pane.locator('cps-button-toggle')).toContainText('BI 500');
+  await pane.getByRole('button', { name: 'Add filter' }).click();
+  await pane.locator('tbody button').first().click();
+  await expect(pane.locator('pre')).toBeVisible();
+
+  for (const part of ['.uwt-inspector__body', '.p-datatable-table-container']) {
+    const spare = await pane
+      .locator(part)
+      .evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(spare, part).toBe(0);
+  }
+});
+
+test('the dialog stops shrinking at 20rem by 25rem, or lower where the screen is smaller', async ({
+  page
+}) => {
+  await page.locator('.lab-header-button').click();
+  const dialog = page.locator('.cps-dialog');
+  await expect(dialog.locator('uwt-inspector')).toBeVisible();
+  const size = async () => {
+    const box = (await dialog.boundingBox())!;
+    return [Math.round(box.width), Math.round(box.height)];
+  };
+
+  // Hovering waits for the dialog to finish sliding in.
+  const handle = dialog.locator('.cps-dialog-resizable-handle');
+  await handle.hover();
+  await page.mouse.down();
+  await page.mouse.move(0, 0, { steps: 20 });
+  await page.mouse.up();
+  await expect.poll(size).toEqual([320, 400]);
+
+  await page.setViewportSize({ width: 300, height: 300 });
+  await handle.focus();
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('ArrowUp');
+  }
+  await expect.poll(size).toEqual([288, 264]);
+});
+
 test('a pane at its default width shows the dock buttons; dragged narrow, a menu of them', async ({
   page
 }) => {
@@ -513,15 +567,15 @@ test('a pane at its default width shows the dock buttons; dragged narrow, a menu
   await expect(pane.locator('[data-dock]')).toHaveCount(5);
   await expect(pane.locator('.uwt-inspector-dock__trigger')).toHaveCount(0);
 
-  // Down to its minimum, 30rem, by the keyboard: the handle's arrow away
+  // Down to its minimum, 17.5rem, by the keyboard: the handle's arrow away
   // from the app narrows it, and stops there.
   await pane.getByRole('separator').focus();
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 12; i++) {
     await page.keyboard.press('ArrowRight');
   }
   await expect
     .poll(async () => Math.round((await pane.boundingBox())!.width))
-    .toBe(480);
+    .toBe(280);
   const trigger = pane.locator('.uwt-inspector-dock__trigger');
   await expect(trigger).toBeVisible();
   await expect(pane.locator('[data-dock]')).toHaveCount(0);

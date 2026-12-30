@@ -2211,7 +2211,7 @@ side, and the choice is remembered in this browser:
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Dialog (default)    | A non-modal dialog on the right, half the screen wide, between 40rem (or nearly all of a small screen) and 64rem. Draggable, resizable and maximizable, with a Transparency slider. Escape inside it, its header included, closes it and marks the key handled, so cps-ui-kit's notifications stay open; elsewhere, Escape stays the app's. |
 | Separate window     | Its own browser window, which it fills: 1200×800 the first time, then wherever it was last. Closing the window closes the inspector, and so does reloading the app; reloading the window draws it again, with what it had captured.                                                                                                         |
-| Left, right, bottom | A pane beside or below the app, which moves aside to make room. Drag its inner edge, or focus it and use the arrow keys, to resize it between 30rem (12rem at the bottom) and 80% of the screen; each side remembers its size.                                                                                                              |
+| Left, right, bottom | A pane beside or below the app, which moves aside to make room. Drag its inner edge, or focus it and use the arrow keys, to resize it between 17.5rem (12rem at the bottom) and 80% of the screen; each side remembers its size.                                                                                                            |
 
 Moving it keeps everything captured, the filters and the pause; pages and
 expanded rows start afresh.
@@ -2220,11 +2220,18 @@ A screen narrower than 640px has no room for a pane: the Dock buttons offer
 only the dialog and the window, and a pane remembered from a wider screen
 opens as a dialog there.
 
-Where the inspector is narrower than 34rem — a pane dragged towards its 30rem
-minimum, or a dialog on a phone — the five Dock buttons would take a row of
-their own, so one button shows the current dock and opens a menu of them all,
-each named. A pane opens at 36rem and keeps the buttons. The separate window
-always keeps them: a menu there would open against the app's window.
+Where the inspector is narrower than 34rem — a pane or a dialog made narrow, or
+a dialog on a phone — the five Dock buttons would take a row of their own, so
+one button shows the current dock and opens a menu of them all, each named. A
+pane opens at 36rem and keeps the buttons. The separate window always keeps
+them: a menu there would open against the app's window.
+
+Where the timeline has 24rem or less, the table drops its Kind column, and the
+buttons that choose the kind stand in two rows.
+
+The dialog can be made as small as 20rem by 25rem: its header still fits on one
+line there, and at the width it opens with, the newest events still show. On a
+small screen it stops at 96% of the width and 88% of the height instead.
 
 A list opened from the inspector — the filter's field and condition, Export —
 closes when the page scrolls. The inspector is fixed, so the page scrolls under

@@ -321,7 +321,10 @@ export class UwtEventInspectorService {
         position: 'right',
         width: 'clamp(min(40rem, 96vw), 50vw, 64rem)',
         height: '88vh',
-        minWidth: 'min(22rem, 96vw)',
+        // As narrow as the header stays on one line, and as low as the newest
+        // events still show at the width it opens with.
+        minWidth: 'min(20rem, 96vw)',
+        minHeight: 'min(25rem, 88vh)',
         // The inspector itself, not its search field, where the shortcut
         // types; see focusInspector().
         autoFocus: 'uwt-inspector',
