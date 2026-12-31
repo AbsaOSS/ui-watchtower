@@ -1399,6 +1399,108 @@ test("the Event Inspector's shortcuts are listed, removed and added", async ({
   await expect(inspector).toBeVisible();
 });
 
+for (const { os, userAgent, ctrl, all } of [
+  {
+    os: 'macOS',
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+    ctrl: 'Control',
+    all: ['Control', 'Option', 'Shift', 'Command']
+  },
+  {
+    os: 'Windows',
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+    ctrl: 'Ctrl',
+    all: ['Ctrl', 'Alt', 'Shift', 'Windows']
+  },
+  {
+    os: 'Linux',
+    userAgent: 'Mozilla/5.0 (X11; Linux x86_64)',
+    ctrl: 'Ctrl',
+    all: ['Ctrl', 'Alt', 'Shift', 'Super']
+  }
+]) {
+  test.describe(`on ${os}`, () => {
+    test.use({ userAgent });
+
+    test("a shortcut's keys have the names on the keyboard, and one is set by its letter", async ({
+      page
+    }) => {
+      await openLab(page, 'settings/event-inspector');
+      await expect(page.locator('lab-shortcuts cps-switch')).toHaveText(all);
+      await page
+        .getByRole('button', { name: 'Remove shortcut Shift+E+I' })
+        .click();
+      const add = page.getByRole('button', { name: 'Add shortcut' });
+
+      // The whole shortcut in the key's field would never match: refused.
+      await fill(page, 'Key (KeyboardEvent.code)', `${ctrl}+H`);
+      await expect(sheet(page)).toContainText('One key only');
+      await expect(add).toBeDisabled();
+
+      await fill(page, 'Key (KeyboardEvent.code)', 'h');
+      await expect(sheet(page)).not.toContainText('One key only');
+      await toggle(page, ctrl);
+      await add.click();
+      await expect(
+        page.getByRole('button', { name: `Remove shortcut ${ctrl}+H` })
+      ).toBeVisible();
+      await applyAndReload(page);
+
+      await navigate(page, 'Event Inspector');
+      const main = page.getByRole('main');
+      await expect(main).toContainText(`Shortcut: ${ctrl}+H.`);
+      await page.keyboard.press('Control+KeyH');
+      await expect(page.locator('uwt-inspector')).toBeVisible();
+
+      // The server, which renders the page first, may be on another system.
+      await openLab(page, 'inspector', {
+        inspector: {
+          shortcuts: [
+            { code: 'F9', ctrl: true, alt: true, shift: true, meta: true }
+          ]
+        }
+      });
+      await expect(main).toContainText(`Shortcut: ${all.join('+')}+F9.`);
+    });
+  });
+}
+
+test('a shortcut is added once', async ({ page }) => {
+  await openLab(page, 'settings/event-inspector');
+  const listed = page.locator('lab-shortcuts .lab-row__name');
+  const add = page.getByRole('button', { name: 'Add shortcut' });
+  const said = sheet(page).getByText('Already in the list.');
+
+  // The default one, again.
+  await fill(page, 'Key (KeyboardEvent.code)', 'i');
+  await fill(page, 'Pressed just before', 'e');
+  await expect(said).toHaveCount(0);
+  await toggle(page, 'Shift');
+  await expect(said).toBeVisible();
+  await expect(add).toBeDisabled();
+
+  // Without Shift it is a shortcut of its own, once.
+  await toggle(page, 'Shift');
+  await expect(said).toHaveCount(0);
+  await add.click();
+  await expect(listed).toHaveText(['Shift+E+I', 'E+I']);
+  await fill(page, 'Key (KeyboardEvent.code)', 'KeyI');
+  await fill(page, 'Pressed just before', 'KeyE');
+  await expect(said).toBeVisible();
+  await expect(add).toBeDisabled();
+});
+
+test("the Event Inspector's page says when no shortcut opens it", async ({
+  page
+}) => {
+  await openLab(page, 'inspector');
+  await expect(page.getByRole('main')).toContainText('Shortcut: Shift+E+I.');
+  await openLab(page, 'inspector', { inspector: { shortcuts: [] } });
+  await expect(page.getByRole('main')).toContainText('No keyboard shortcut');
+  await openLab(page, 'inspector?inspector=noshortcut');
+  await expect(page.getByRole('main')).toContainText('No keyboard shortcut');
+});
+
 test("the application's identity is set from the page", async ({ page }) => {
   await openLab(page, 'settings/app-identity');
 

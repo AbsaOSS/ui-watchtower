@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   input,
   output,
   signal
@@ -21,21 +22,63 @@ export interface LabShortcut {
   meta?: boolean;
 }
 
-const MODIFIERS = ['ctrl', 'alt', 'shift', 'meta'] as const;
+const USER_AGENT = globalThis.navigator?.userAgent ?? '';
+const APPLE = /Mac OS X/.test(USER_AGENT);
 
-/** A shortcut as people read it: `Shift+E+I`, `F9`, `Ctrl+Alt+D`. */
+/** The keys held for a shortcut, named as on this computer's keyboard. */
+const MODIFIERS = [
+  { key: 'ctrl', label: APPLE ? 'Control' : 'Ctrl' },
+  { key: 'alt', label: APPLE ? 'Option' : 'Alt' },
+  { key: 'shift', label: 'Shift' },
+  {
+    key: 'meta',
+    label: APPLE ? 'Command' : /Windows/.test(USER_AGENT) ? 'Windows' : 'Super'
+  }
+] as const;
+
+type LabModifier = (typeof MODIFIERS)[number]['key'];
+
+/**
+ * A shortcut as people read it: `Shift+E+I`, `F9`, `Ctrl+Alt+D` — on a Mac,
+ * `Control+Option+D`.
+ */
 export function labDescribeShortcut(shortcut: LabShortcut): string {
   const key = (code: string | undefined) => code?.replace(/^Digit|^Key/, '');
   return [
-    shortcut.ctrl && 'Ctrl',
-    shortcut.alt && 'Alt',
-    shortcut.shift && 'Shift',
-    shortcut.meta && 'Meta',
+    ...MODIFIERS.filter((held) => shortcut[held.key]).map((held) => held.label),
     key(shortcut.after),
     key(shortcut.code)
   ]
     .filter(Boolean)
     .join('+');
+}
+
+/**
+ * A key as typed, as the `KeyboardEvent.code` the library compares it with:
+ * `KeyH` for `h`, `Digit8` for `8`, `F9` for `f9`.
+ */
+function codeOf(typed: string): string {
+  return typed
+    .trim()
+    .replace(/^[a-z]/, (letter) => letter.toUpperCase())
+    .replace(/^[A-Z]$/, 'Key$&')
+    .replace(/^\d$/, 'Digit$&');
+}
+
+/** Why what is typed can't be a key: no code has a `+` or a space in it. */
+function problemOf(typed: string): string {
+  return /\W/.test(typed.trim())
+    ? 'One key only: set the held ones below.'
+    : '';
+}
+
+/** Whether both are pressed the same way. */
+function same(one: LabShortcut, other: LabShortcut): boolean {
+  return (
+    one.code === other.code &&
+    (one.after ?? '') === (other.after ?? '') &&
+    MODIFIERS.every(({ key }) => !!one[key] === !!other[key])
+  );
 }
 
 /**
@@ -68,16 +111,18 @@ export function labDescribeShortcut(shortcut: LabShortcut): string {
       <div class="lab-row">
         <cps-input
           label="Key (KeyboardEvent.code)"
-          hint="For example F9, KeyD or Digit8."
+          hint="For example H, 8, F9 or ArrowUp."
           width="16rem"
           [value]="code()"
+          [error]="problem()"
           [disabled]="disabled()"
           (valueChanged)="code.set($event)" />
         <cps-input
           label="Pressed just before (optional)"
-          hint="Held with the modifiers: KeyE for Shift+E+I."
+          hint="Held with the modifiers: E for Shift+E+I."
           width="16rem"
           [value]="after()"
+          [error]="problemOf(after())"
           [disabled]="disabled()"
           (valueChanged)="after.set($event)" />
       </div>
@@ -93,7 +138,9 @@ export function labDescribeShortcut(shortcut: LabShortcut): string {
           label="Add shortcut"
           type="outlined"
           size="small"
-          [disabled]="disabled() || !code().trim()"
+          [disabled]="
+            disabled() || !code().trim() || !!problem() || !!problemOf(after())
+          "
           (clicked)="add()" />
       </div>
     </div>
@@ -106,23 +153,41 @@ export class LabShortcutsComponent {
   readonly changed = output<LabShortcut[]>();
 
   protected readonly describe = labDescribeShortcut;
-  protected readonly modifiers = MODIFIERS.map((key) => ({
-    key,
-    label: key === 'meta' ? 'Meta (⌘)' : key[0].toUpperCase() + key.slice(1)
-  }));
+  protected readonly problemOf = problemOf;
+  protected readonly modifiers = MODIFIERS;
 
   protected readonly code = signal('');
   protected readonly after = signal('');
-  protected readonly held = signal<Record<(typeof MODIFIERS)[number], boolean>>(
-    {
-      ctrl: false,
-      alt: false,
-      shift: false,
-      meta: false
-    }
+  protected readonly held = signal<Record<LabModifier, boolean>>({
+    ctrl: false,
+    alt: false,
+    shift: false,
+    meta: false
+  });
+
+  /** What the fields and switches make up so far. */
+  private readonly next = computed<LabShortcut>(() => {
+    const after = codeOf(this.after());
+    const held = this.held();
+    return {
+      code: codeOf(this.code()),
+      ...(after && { after }),
+      ...Object.fromEntries(
+        MODIFIERS.filter(({ key }) => held[key]).map(({ key }) => [key, true])
+      )
+    };
+  });
+
+  /** Why it can't be added as it is, said under its key. */
+  protected readonly problem = computed(
+    () =>
+      problemOf(this.code()) ||
+      (this.shortcuts().some((shortcut) => same(shortcut, this.next()))
+        ? 'Already in the list.'
+        : '')
   );
 
-  protected hold(key: (typeof MODIFIERS)[number], on: boolean): void {
+  protected hold(key: LabModifier, on: boolean): void {
     this.held.update((held) => ({ ...held, [key]: on }));
   }
 
@@ -131,22 +196,7 @@ export class LabShortcutsComponent {
   }
 
   protected add(): void {
-    const code = this.code().trim();
-    if (!code) {
-      return;
-    }
-    const after = this.after().trim();
-    const held = this.held();
-    this.changed.emit([
-      ...this.shortcuts(),
-      {
-        code,
-        ...(after && { after }),
-        ...Object.fromEntries(
-          MODIFIERS.filter((key) => held[key]).map((key) => [key, true])
-        )
-      }
-    ]);
+    this.changed.emit([...this.shortcuts(), this.next()]);
     this.code.set('');
     this.after.set('');
     this.held.set({ ctrl: false, alt: false, shift: false, meta: false });

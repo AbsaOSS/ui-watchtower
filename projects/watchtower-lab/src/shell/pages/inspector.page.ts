@@ -7,6 +7,7 @@ import {
   UwtTelemetryPublishInput
 } from '@absaoss-cps/ngx-ui-watchtower';
 import {
+  UWT_EVENT_INSPECTOR_CONFIG,
   UwtEventInspectorService,
   UwtInspectorDock
 } from '@absaoss-cps/ngx-ui-watchtower/event-inspector';
@@ -16,6 +17,7 @@ import {
   CpsSwitchComponent
 } from 'cps-ui-kit';
 import { LabLayout } from '../../lab/lab-layout.service';
+import { labDescribeShortcut } from '../../lab/lab-shortcuts.component';
 import { LAB_OPTIONS } from '../shell.config';
 
 const DOCKS: { value: UwtInspectorDock; label: string }[] = [
@@ -39,9 +41,9 @@ const DOCKS: { value: UwtInspectorDock; label: string }[] = [
         {{
           options.inspector === 'off'
             ? 'Turned off in Settings (Event Inspector: off).'
-            : options.inspector === 'noshortcut'
-              ? 'No keyboard shortcut (Event Inspector: no shortcut, in Settings): open it from here.'
-              : 'Shortcut: Shift+E+I.'
+            : shortcuts
+              ? 'Shortcut: ' + shortcuts + '.'
+              : 'No keyboard shortcut (Event Inspector, in Settings): open it from here.'
         }}
       </p>
 
@@ -104,6 +106,10 @@ export class InspectorPage {
   protected readonly layout = inject(LabLayout);
   protected readonly options = inject(LAB_OPTIONS);
   protected readonly docks = DOCKS;
+  /** Those in effect, whichever setting they come from; empty for none. */
+  protected readonly shortcuts = inject(UWT_EVENT_INSPECTOR_CONFIG)
+    .shortcuts.map(labDescribeShortcut)
+    .join(' or ');
 
   private readonly bi = inject(UwtBITelemetryService);
   private readonly scenarios = inject(UwtScenarioTelemetryService);
