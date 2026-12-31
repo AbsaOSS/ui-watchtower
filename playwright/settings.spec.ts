@@ -1,7 +1,6 @@
 import {
   applyAndReload,
   expect,
-  Locator,
   LogRecord,
   named,
   navigate,
@@ -12,6 +11,10 @@ import {
   settingsSection,
   test
 } from './lab';
+
+/** The gear's tooltip is gone: while it shows, Escape only hides it. */
+const noTooltip = (page: Page) =>
+  expect(page.getByRole('tooltip')).toHaveCount(0);
 
 /** The Event Inspector opens as a pane, beside the page's buttons. */
 const asPane = (page: Page) =>
@@ -67,41 +70,46 @@ async function onlyLog(backend: {
   return (await backend.logs())[0];
 }
 
-test("Settings opens from the header's Settings icon, as a page of its own, and closes back to where it was", async ({
+/** Settings, over the page it was opened from. */
+const sheet = (page: Page) => page.locator('.lab-sheet');
+
+/** The question before Settings closes with changes not applied. */
+const question = (page: Page) => page.getByRole('dialog');
+
+const gear = (page: Page) =>
+  page
+    .locator('.lab-header')
+    .getByRole('button', { name: 'Settings', exact: true });
+
+test("Settings opens from the header's Settings icon, over the page it was opened from, and closes back to it", async ({
   page
 }) => {
   await openLab(page, 'logging?destination=noop');
+  // Not a page among the others: in the header, not in the nav.
   const nav = page.locator('.lab-nav');
   await expect(nav.getByRole('link', { name: 'Settings' })).toHaveCount(0);
   await expect(
     nav.getByRole('list', { name: 'Tools' }).getByRole('link')
   ).toHaveText(['Event Inspector', 'On the wire']);
 
-  const icon = page
-    .locator('.lab-header')
-    .getByRole('button', { name: 'Settings', exact: true });
+  const icon = gear(page);
   await expect(icon).toHaveAttribute('aria-pressed', 'false');
   await icon.click();
-  await expect(page).toHaveURL(/\/settings\?destination=noop$/);
-  await expect(page).toHaveTitle('Settings · UI Watchtower Lab');
+  await expect(page).toHaveURL(/\/settings\/logging\?destination=noop$/);
+  await expect(page).toHaveTitle('Logging · Settings · UI Watchtower Lab');
   await expect(icon).toHaveAttribute('aria-pressed', 'true');
-  // The whole page: its sections are the only sidebar, at the page's edge.
-  await expect(page.locator('.lab-nav')).toHaveCount(0);
-  const sections = page.getByRole('navigation', { name: 'Settings sections' });
-  await expect(sections).toBeVisible();
-  expect((await sections.boundingBox())!.x).toBeLessThan(1);
+  // The lab's nav stays in sight, the page still marked in it, out of reach.
+  await expect(nav).toHaveAttribute('inert', '');
+  await expect(nav.locator('li a[aria-current="page"]')).toHaveText('Logging');
 
   // Closing would drop a change not applied: it asks first.
-  await settingsSection(page, 'Logging');
   await choose(page, 'Minimum level', 'warn');
-  const close = page.getByRole('button', { name: 'Close settings' });
-  let asked = '';
-  page.once('dialog', (dialog) => {
-    asked = dialog.message();
-    return dialog.dismiss();
-  });
+  const close = page.getByRole('button', { name: 'Back to Logging' });
   await close.click();
-  await expect.poll(() => asked).toContain('discard 1 change not applied');
+  await expect(question(page)).toContainText('1 change not applied');
+  await expect(question(page)).toContainText('Logging › Minimum level');
+  await press(page, 'Keep editing');
+  await expect(question(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/settings\/logging/);
 
   // Applied, the page reloads, and still closes back to Logging.
@@ -112,55 +120,220 @@ test("Settings opens from the header's Settings icon, as a page of its own, and 
     'Logging'
   );
   await expect(icon).toHaveAttribute('aria-pressed', 'false');
+  await expect(nav).not.toHaveAttribute('inert');
+});
+
+test('Settings opens at the section about the page it is opened from', async ({
+  page
+}) => {
+  const sections: Record<string, string> = {
+    scenarios: 'Scenarios',
+    bi: 'BI events',
+    logging: 'Logging',
+    identity: 'App identity',
+    privacy: 'Privacy & redaction',
+    // It flushes, and Delivery has what waits for that.
+    lifecycle: 'Delivery',
+    // Embedded apps report over the broadcast channel, set there too.
+    iframe: 'Delivery',
+    'web-fragment': 'Delivery',
+    inspector: 'Event Inspector',
+    wire: 'RUM broker',
+    // About all of it.
+    explore: 'Overview',
+    'explore/feature-health': 'Scenarios',
+    'explore/feature-usage': 'BI events',
+    'explore/feature-logs': 'Logging',
+    'explore/personal-data': 'Privacy & redaction',
+    'explore/when-rum-fails': 'RUM broker',
+    'explore/apps-inside-apps': 'Delivery'
+  };
+  for (const [path, section] of Object.entries(sections)) {
+    await openLab(page, path);
+    await gear(page).click();
+    await expect(sheet(page).locator('h1'), path).toHaveText(section);
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Settings sections' })
+        .locator('a[aria-current="page"]'),
+      path
+    ).toHaveText(section);
+  }
+});
+
+test('opened from an Explore page, Settings keeps Explore around it, and leads back to that page', async ({
+  page
+}) => {
+  await openLab(page, 'explore/feature-usage?destination=noop');
+  await gear(page).click();
+  await expect(page).toHaveURL(/\/settings\/bi-events\?destination=noop$/);
+  const nav = page.locator('.lab-nav');
+  await expect(nav.locator('.lab-area__option--current')).toHaveText('Explore');
+  await expect(nav.locator('li a[aria-current="page"]')).toHaveText('Usage');
+  // The Workbench's own, as before Settings opened.
+  await expect(page.locator('.lab-chips, .lab-status')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Back to Feature usage' }).click();
+  await expect(page).toHaveURL(/\/explore\/feature-usage\?destination=noop$/);
+  await expect(page.getByRole('main').locator('h1')).toHaveText(
+    'Feature usage'
+  );
+
+  // And the lab still opens in Explore next time.
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/explore$/);
+});
+
+test('an Explore page leads to its settings without leaving Explore', async ({
+  page
+}) => {
+  await openLab(page, 'explore/when-rum-fails');
+  await page.getByRole('link', { name: 'Settings › RUM broker' }).click();
+  await expect(page.getByRole('main').locator('h1').first()).toHaveText(
+    'RUM broker'
+  );
+  await page.getByRole('button', { name: 'Back to When RUM fails' }).click();
+  await expect(page).toHaveURL(/\/explore\/when-rum-fails$/);
+
+  // Settings is part of neither area: the switch leads to a Workbench page.
+  await page
+    .getByRole('group', { name: 'Lab area' })
+    .getByRole('link', { name: 'Workbench' })
+    .click();
+  await expect(page).toHaveURL(/\/wire$/);
 });
 
 test("the header's Settings button toggles it, and every way out asks before dropping changes not applied", async ({
   page
 }) => {
   await openLab(page, 'logging?destination=noop');
-  const header = page.locator('.lab-header');
-  const gear = header.getByRole('button', { name: 'Settings', exact: true });
-  const home = header.getByRole('link', {
+  const icon = gear(page);
+  const home = page.locator('.lab-header').getByRole('link', {
     name: 'UI Watchtower Lab',
     exact: true
   });
-  await gear.click();
-  await expect(page).toHaveURL(/\/settings\?destination=noop$/);
-  await gear.click();
+  await icon.click();
+  await expect(page).toHaveURL(/\/settings\/logging\?destination=noop$/);
+  await icon.click();
   await expect(page).toHaveURL(/\/logging\?destination=noop$/);
-  await expect(gear).toHaveAttribute('aria-pressed', 'false');
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(icon).toHaveAttribute('aria-pressed', 'false');
 
-  await gear.click();
-  await settingsSection(page, 'Logging');
+  await icon.click();
   await choose(page, 'Minimum level', 'warn');
+  await settingsSection(page, 'Overview');
   // Back within Settings leaves nothing behind: the next Back leaves it.
   await page.goBack();
-  await expect(page).toHaveURL(/\/settings\?destination=noop$/);
+  await expect(page).toHaveURL(/\/settings\/logging\?destination=noop$/);
 
-  const asked: string[] = [];
-  page.on('dialog', (dialog) => {
-    asked.push(dialog.message());
-    return dialog.dismiss();
-  });
-  const ways = [() => gear.click(), () => home.click(), () => page.goBack()];
-  for (const [index, leave] of ways.entries()) {
+  const ways = [
+    () => icon.click(),
+    () => home.click(),
+    () => page.goBack(),
+    async () => {
+      const inspector = page.locator('.lab-header-button');
+      await inspector.focus();
+      await noTooltip(page);
+      await inspector.press('Escape');
+    }
+  ];
+  for (const leave of ways) {
     await leave();
-    await expect.poll(() => asked.length).toBe(index + 1);
-    await expect(page).toHaveURL(/\/settings\?destination=noop$/);
+    await expect(question(page).getByRole('heading')).toHaveText(
+      'Close Settings with 1 change not applied?'
+    );
+    await press(page, 'Keep editing');
+    await expect(question(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/settings\/logging\?destination=noop$/);
+    await expect(pending(page)).toBeVisible();
   }
-  expect(asked).toEqual(
-    ways.map(() => 'Close Settings, and discard 1 change not applied?')
-  );
-  await expect(gear).toHaveAttribute('aria-pressed', 'true');
+  await expect(icon).toHaveAttribute('aria-pressed', 'true');
 
-  // Told yes, Back leaves, to the page before Settings.
-  page.removeAllListeners('dialog');
-  page.once('dialog', (dialog) => dialog.accept());
+  // Told to discard, Back leaves, to the page before Settings.
   await page.goBack();
+  await press(page, 'Discard and close');
+  await expect(sheet(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/logging\?destination=noop$/);
   await expect(page.getByRole('main').locator('h1').first()).toHaveText(
     'Logging'
   );
+});
+
+test('Settings closes with its changes applied, to where the way out leads', async ({
+  page
+}) => {
+  await openLab(page, 'bi');
+  await gear(page).click();
+  await settingsSection(page, 'Logging');
+  await choose(page, 'Minimum level', 'warn');
+  await page.locator('.lab-header .lab-home').click();
+  await press(page, 'Apply and close');
+  await expect(page).toHaveURL(/\/explore\?logging\.minLevel=warn$/);
+  await expect(page.locator('html[data-lab-ready]')).toHaveCount(1);
+  await expect(sheet(page)).toHaveCount(0);
+
+  // What can't be applied isn't: Settings stays, and says why.
+  await openLab(page, 'settings/json');
+  await page.getByRole('textbox', { name: 'Settings (JSON)' }).fill('[1, 2]');
+  await gear(page).click();
+  await press(page, 'Apply and close');
+  await expect(pending(page).getByRole('alert')).toContainText(
+    'Not a JSON object.'
+  );
+  await expect(page).toHaveURL(/\/settings\/json$/);
+});
+
+test('opening Settings focuses its title, and closing it the button that opened it', async ({
+  page
+}) => {
+  await openLab(page, 'bi');
+  await gear(page).click();
+  await expect(
+    sheet(page).getByText('Settings', { exact: true })
+  ).toBeFocused();
+  // The page's menu is under it, out of the keyboard's reach.
+  await page.keyboard.press('Tab');
+  await expect(
+    page.getByRole('combobox', { name: 'Find a setting' })
+  ).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  expect(
+    await page.evaluate(() => !!document.activeElement?.closest('.lab-nav'))
+  ).toBe(false);
+
+  await page.getByRole('button', { name: 'Back to BI events' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(gear(page)).toBeFocused();
+});
+
+test('Escape closes Settings, but a list open in it first', async ({
+  page
+}) => {
+  await openLab(page, 'bi');
+  await gear(page).click();
+  await settingsSection(page, 'Logging');
+  await noTooltip(page);
+  const options = page.getByRole('option');
+
+  await page
+    .getByRole('combobox', { name: 'Minimum level' })
+    .press('ArrowDown');
+  await expect(options.first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(options).toHaveCount(0);
+  await expect(sheet(page)).toBeVisible();
+
+  await page.getByRole('combobox', { name: 'Find a setting' }).fill('redact');
+  await expect(options.first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(options).toHaveCount(0);
+  await expect(sheet(page)).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/bi$/);
+  await expect(gear(page)).toBeFocused();
 });
 
 test("Settings' list of sections is beside its main content, as the lab's nav is", async ({
@@ -173,35 +346,112 @@ test("Settings' list of sections is beside its main content, as the lab's nav is
   await navigate(page, 'Settings');
   await expect(main).toHaveCount(1);
   await expect(main.getByRole('navigation')).toHaveCount(0);
-  await expect(main.getByRole('heading', { level: 1 })).toHaveText('Settings');
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('BI events');
 });
 
-test('Settings lays out as a lab page does: its list where the nav is, the padding only around its main content', async ({
+test('Settings lies between the header and the status bar, the edge of the menu in sight beside it', async ({
   page
 }) => {
-  const measure = async (nav: Locator) => {
-    const main = page.getByRole('main');
-    const navBox = (await nav.boundingBox())!;
-    const mainBox = (await main.boundingBox())!;
-    const padding = (locator: Locator): Promise<string> =>
-      locator.evaluate((element) => getComputedStyle(element).padding);
-    return {
-      navTop: navBox.y,
-      navLeft: navBox.x,
-      navPadding: await padding(nav),
-      mainLeft: mainBox.x - (navBox.x + navBox.width),
-      mainPadding: await padding(main)
-    };
+  const box = async (selector: string) => {
+    const { x, y, width, height } = (await page
+      .locator(selector)
+      .boundingBox())!;
+    return { left: x, top: y, right: x + width, bottom: y + height };
   };
-
   await openLab(page, 'bi');
-  const lab = await measure(
-    page.getByRole('navigation', { name: 'Lab pages' })
-  );
+  const menu = await box('.lab-nav');
   await navigate(page, 'Settings');
+  const over = await box('.lab-sheet');
+  expect(over.left).toBeGreaterThan(menu.left + 40);
+  expect(over.left).toBeLessThan(menu.right);
+  expect(over.right).toBeLessThan(1440);
+  expect(over.top).toBeGreaterThan((await box('.lab-header')).bottom);
+  // Clear of the status bar, so all four corners are seen, rounded.
+  expect(over.bottom).toBeLessThan((await box('.lab-status')).top);
+  await expect(sheet(page)).toHaveCSS('border-radius', '12px');
+
+  // What it shows says so on every section, and scrolls inside it.
+  await settingsSection(page, 'Configuration as JSON');
+  await expect(
+    sheet(page).getByText('Settings', { exact: true })
+  ).toBeInViewport({ ratio: 1 });
   expect(
-    await measure(page.getByRole('navigation', { name: 'Settings sections' }))
-  ).toEqual(lab);
+    await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight
+    )
+  ).toBe(0);
+
+  // Explore has no status bar: further down, short of the window's edge.
+  await openLab(page, 'explore');
+  await navigate(page, 'Settings');
+  const inExplore = await box('.lab-sheet');
+  expect(inExplore.bottom).toBeGreaterThan(over.bottom);
+  expect(inExplore.bottom).toBeLessThan(900);
+
+  // The dimmed part leads back too.
+  await page.mouse.click(20, 500);
+  await expect(page).toHaveURL(/\/explore$/);
+});
+
+test('beside a docked Event Inspector, Settings keeps to the room the lab has left', async ({
+  page
+}) => {
+  await asPane(page);
+  await openLab(page, 'settings/logging');
+  await page.locator('.lab-header-button').click();
+  const pane = page.locator('uwt-inspector-pane');
+  await expect(pane).toBeVisible();
+  await expect
+    .poll(async () => {
+      const over = (await sheet(page).boundingBox())!;
+      const right = await page.evaluate(() =>
+        parseFloat(getComputedStyle(document.body).paddingRight)
+      );
+      return right > 0 && over.x + over.width <= 1440 - right;
+    })
+    .toBe(true);
+});
+
+test('above an Event Inspector docked at the bottom, Settings ends before it, its changes in reach', async ({
+  page
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'ngx-ui-watchtower.eventInspector',
+      JSON.stringify({ dock: 'bottom' })
+    )
+  );
+  await openLab(page, 'settings/logging');
+  await page.locator('.lab-header-button').click();
+  await expect(page.locator('uwt-inspector-pane')).toBeVisible();
+  await toggle(page, 'Mirror errors to RUM');
+  await expect
+    .poll(async () => {
+      const over = (await sheet(page).boundingBox())!;
+      const status = (await page.locator('.lab-status').boundingBox())!;
+      return over.y + over.height < status.y;
+    })
+    .toBe(true);
+  await pending(page).getByRole('button', { name: 'Discard' }).click();
+  await expect(pending(page)).toHaveCount(0);
+});
+
+test('in a very short window, as when zoomed in, every setting can still be reached', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 320, height: 256 });
+  await openLab(page, 'settings/logging');
+  await toggle(page, 'Mirror errors to RUM');
+  await expect(pending(page)).toBeVisible();
+  for (const setting of [
+    page.getByRole('combobox', { name: 'Minimum level' }),
+    page.locator('.lab-field', { hasText: 'Redact log values' }).locator('p'),
+    page.getByRole('button', { name: 'Apply and reload' })
+  ]) {
+    await setting.first().scrollIntoViewIfNeeded();
+    // Not 1: part of a pixel may be cut off.
+    await expect(setting.first()).toBeInViewport({ ratio: 0.95 });
+  }
 });
 
 test("Settings' list of sections looks as the lab's nav does: its lettering, and a divider above each area", async ({
@@ -307,7 +557,7 @@ test('changes wait in one bar across the sections, marked in their list, until d
 
   await bar.getByRole('link', { name: 'Review' }).click();
   const review = page.locator('lab-settings-overview');
-  await expect(review.locator('h1')).toHaveText('Settings');
+  await expect(review.locator('h1')).toHaveText('Overview');
   await expect(review).toContainText('Logging › Minimum level');
   await expect(review).toContainText('log → warn');
   await expect(review).toContainText('Scenarios › Lifecycle step events');
@@ -359,11 +609,12 @@ test('on a narrow screen, the sections of Settings fold into a picker', async ({
     page.getByRole('navigation', { name: 'Settings sections' })
   ).toBeHidden();
   await expect(shown(page, 'Section')).toHaveText('Library › Logging');
-  // No fold for the Lab's pages either; the way out stays.
-  await expect(page.getByRole('button', { name: /^Pages/ })).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: 'Close settings' })
-  ).toBeVisible();
+  // The way out stays, by its cross alone.
+  const back = page.getByRole('button', { name: 'Back to Scenarios' });
+  await expect(back).toBeInViewport({ ratio: 1 });
+  expect((await back.boundingBox())!.width).toBeLessThan(60);
+  // Nothing beside it: as wide as the window.
+  expect((await sheet(page).boundingBox())!.width).toBe(800);
   // The search stays, above the picker.
   await expect(
     page.getByRole('combobox', { name: 'Find a setting' })
@@ -508,7 +759,7 @@ test("the header's chips lead to their settings", async ({ page }) => {
   await header.getByRole('link', { name: 'broker: ok' }).click();
   await expect(title).toHaveText('RUM broker');
   await header.getByRole('link', { name: 'config: custom' }).click();
-  await expect(title).toHaveText('Settings');
+  await expect(title).toHaveText('Overview');
 
   // Folded behind Run settings, they lead there too, and fold away.
   await page.setViewportSize({ width: 1024, height: 768 });

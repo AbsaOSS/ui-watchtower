@@ -10,9 +10,9 @@ const KEY = 'watchtower-lab.return-page';
 const START: LabPageLink = { path: 'scenarios', label: 'Scenarios' };
 
 /**
- * The last lab page shown before Settings, which takes the whole page:
- * where closing it leads. Kept for the tab, so it outlasts the reload that
- * applies the settings; Scenarios, the start page, until one is shown.
+ * The last lab page shown before Settings, which lies over it: where closing
+ * it leads. Kept for the tab, so it outlasts the reload that applies the
+ * settings; Scenarios, the start page, until one is shown.
  */
 @Injectable({ providedIn: 'root' })
 export class LabReturnPage {

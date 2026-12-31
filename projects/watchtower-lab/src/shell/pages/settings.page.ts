@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -20,8 +21,7 @@ import {
   CpsAutocompleteComponent,
   CpsButtonComponent,
   CpsIconComponent,
-  CpsSelectComponent,
-  CpsTooltipDirective
+  CpsSelectComponent
 } from 'cps-ui-kit';
 import { filter } from 'rxjs';
 import { LabReturnPage } from '../../lab/lab-return-page';
@@ -37,6 +37,9 @@ import {
 
 /** The picker's value for the overview, which has no path of its own. */
 const OVERVIEW = 'overview';
+
+/** What to do with changes not applied when Settings closes. */
+type LabAnswer = 'keep' | 'apply' | 'discard';
 
 /** A section, or a setting in one, as the search finds it. */
 interface LabSearchResult {
@@ -78,11 +81,11 @@ function sectionOf(url: string): string {
 }
 
 /**
- * Settings, taking the whole page: a list of its sections beside the one
- * shown — a picker, when there's no room for the list — a way to close it,
- * back to the lab page it was opened from, and, while there are any, the
- * changes not applied yet, from every section, in a bar that applies them
- * together.
+ * Settings, a sheet over the lab page it was opened from, with addresses of
+ * its own: a bar that names it, finds a setting and leads back to that page,
+ * then a list of its sections beside the one shown — a picker, when there's
+ * no room for the list — and, while there are any, the changes not applied
+ * yet, from every section, in a bar that applies them together.
  */
 @Component({
   selector: 'lab-settings-page',
@@ -91,16 +94,59 @@ function sectionOf(url: string): string {
     CpsButtonComponent,
     CpsIconComponent,
     CpsSelectComponent,
-    CpsTooltipDirective,
     RouterLink,
     RouterLinkActive,
     RouterOutlet
   ],
   providers: [LabSettingsDraft],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:keydown)': 'focusSearch($event)' },
+  host: {
+    '(document:keydown)': 'focusSearch($event)',
+    // On the window, after the kit's own on the document: an Escape that
+    // closed a list or a menu says so by then.
+    '(window:keydown.escape)': 'closeOnEscape($event)'
+  },
   template: `
-    <div class="lab-settings">
+    <!-- Closes it for the mouse; the button below does for everyone. -->
+    <button
+      type="button"
+      class="lab-scrim"
+      tabindex="-1"
+      aria-hidden="true"
+      (click)="close()"></button>
+    <div class="lab-sheet">
+      <div class="lab-sheet__bar">
+        <p #title class="lab-sheet__title" tabindex="-1">
+          <cps-icon icon="settings" size="1.375rem" />
+          Settings
+        </p>
+        <!-- Wide enough for its results: the kit sizes them to the box. -->
+        <cps-autocomplete
+          class="lab-settings__search"
+          ariaLabel="Find a setting"
+          placeholder="Find a setting (press /)"
+          prefixIcon="search"
+          [options]="searchable"
+          [returnObject]="true"
+          optionLabel="label"
+          optionInfo="info"
+          [withOptionsAliases]="true"
+          optionAlias="alias"
+          [showChevron]="false"
+          [hideDetails]="true"
+          emptyMessage="No setting matches"
+          width="100%"
+          (valueChanged)="find($event)" />
+        <div class="lab-sheet__end">
+          <button type="button" class="lab-sheet__close" (click)="close()">
+            <span class="lab-sheet__back"
+              >Back to {{ returnPage().label }}</span
+            >
+            <cps-icon icon="close-x" size="1rem" />
+          </button>
+        </div>
+      </div>
+
       <nav class="lab-settings__nav" aria-label="Settings sections">
         <ul>
           <li>
@@ -154,39 +200,10 @@ function sectionOf(url: string): string {
           (valueChanged)="go($event)" />
       </div>
 
-      <main class="lab-main lab-settings__content">
-        <div class="lab-settings__top">
-          <!-- Over the section, wide enough for its results: the kit sizes
-             them to the box. -->
-          <cps-autocomplete
-            class="lab-settings__search"
-            ariaLabel="Find a setting"
-            placeholder="Find a setting (press /)"
-            prefixIcon="search"
-            [options]="searchable"
-            [returnObject]="true"
-            optionLabel="label"
-            optionInfo="info"
-            [withOptionsAliases]="true"
-            optionAlias="alias"
-            [showChevron]="false"
-            [hideDetails]="true"
-            emptyMessage="No setting matches"
-            width="100%"
-            (valueChanged)="find($event)" />
-          <button
-            type="button"
-            class="lab-settings__close"
-            aria-label="Close settings"
-            [cpsTooltip]="'Back to ' + returnPage().label"
-            tooltipOpenDelay="0"
-            tooltipPosition="left"
-            (click)="close()">
-            <cps-icon icon="close-x" size="1.25rem" />
-          </button>
+      <main class="lab-settings__content">
+        <div class="lab-main lab-settings__section">
+          <router-outlet />
         </div>
-
-        <router-outlet />
 
         @if (draft.changes(); as changes) {
           @if (changes.length) {
@@ -234,6 +251,31 @@ function sectionOf(url: string): string {
         }
       </main>
     </div>
+
+    <!-- Escape closes it unanswered. Its close event comes late: open again
+         by then, it isn't this question's. -->
+    <dialog
+      #question
+      class="lab-question"
+      aria-labelledby="lab-question-title"
+      (close)="question.open || answer('keep')">
+      <h2 id="lab-question-title">
+        Close Settings with {{ draft.changes().length }}
+        {{ draft.changes().length === 1 ? 'change' : 'changes' }} not applied?
+      </h2>
+      <p>{{ listed() }}</p>
+      <div class="lab-actions">
+        <cps-button label="Keep editing" (clicked)="answer('keep')" />
+        <cps-button
+          label="Apply and close"
+          type="outlined"
+          (clicked)="answer('apply')" />
+        <cps-button
+          label="Discard and close"
+          type="outlined"
+          (clicked)="answer('discard')" />
+      </div>
+    </dialog>
   `
 })
 export class SettingsPage {
@@ -241,7 +283,15 @@ export class SettingsPage {
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly search = viewChild.required(CpsAutocompleteComponent);
-  private readonly window = inject(DOCUMENT).defaultView;
+  private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
+
+  private readonly question =
+    viewChild.required<ElementRef<HTMLDialogElement>>('question');
+
+  /** Passes the question's answer to the way out waiting for it. */
+  private settle: (answer: LabAnswer) => void = () => undefined;
+
+  private readonly document = inject(DOCUMENT);
 
   /** Where closing Settings leads: the lab page it was opened from. */
   protected readonly returnPage = inject(LabReturnPage).page;
@@ -306,28 +356,67 @@ export class SettingsPage {
         takeUntilDestroyed()
       )
       .subscribe(() => this.current.set(sectionOf(this.router.url)));
+
+    // A setting found through the address takes the focus itself.
+    if (!this.router.parseUrl(this.router.url).fragment) {
+      afterNextRender(() => this.title().nativeElement.focus());
+    }
   }
 
   /** Back to the lab page Settings was opened from. */
   protected async close(): Promise<void> {
-    await this.router.navigate(['/', this.returnPage().path], {
+    await this.router.navigate([`/${this.returnPage().path}`], {
       queryParamsHandling: 'preserve'
     });
   }
 
   /**
-   * Whether Settings may be left, however it is: asked first, when that
-   * would drop changes not applied yet.
+   * Escape closes Settings, from the header too, unless it was for something
+   * open in or over it. The Event Inspector, outside the lab's own page,
+   * keeps its Escape to itself.
    */
-  mayLeave(): boolean {
-    const count = this.draft.changes().length;
-    return (
-      !count ||
-      (this.window?.confirm(
-        `Close Settings, and discard ${count} ${count === 1 ? 'change' : 'changes'} not applied?`
-      ) ??
-        true)
-    );
+  protected closeOnEscape(event: Event): void {
+    const target = event.target;
+    const here =
+      target === this.document.body ||
+      (target instanceof Element && !!target.closest('lab-root'));
+    if (
+      here &&
+      !event.defaultPrevented &&
+      !this.question().nativeElement.open
+    ) {
+      // Or the same Escape would close the question this may open.
+      event.preventDefault();
+      this.close();
+    }
+  }
+
+  /**
+   * Whether Settings may be left for `to`, however it is: asked first, when
+   * that would drop changes not applied yet. Applying them reloads the lab,
+   * there, so the router isn't to go.
+   */
+  mayLeave(to: string): boolean | Promise<boolean> {
+    if (!this.draft.changes().length) {
+      return true;
+    }
+    const question = this.question().nativeElement;
+    if (!question.open) {
+      question.showModal();
+    }
+    return new Promise((resolve) => {
+      this.settle = (answer) => {
+        if (answer === 'apply') {
+          this.draft.apply(to.split(/[?#]/)[0]);
+        }
+        resolve(answer === 'discard');
+      };
+    });
+  }
+
+  protected answer(answer: LabAnswer): void {
+    this.question().nativeElement.close();
+    this.settle(answer);
   }
 
   protected async go(section: string): Promise<void> {

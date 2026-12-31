@@ -71,6 +71,8 @@ export interface LabPage {
   load: NonNullable<Route['loadComponent']>;
   /** The other area's page on the same subject: where the area switch leads. */
   counterpart: string;
+  /** Its section of Settings, where the gear leads; without one, the Overview. */
+  settings?: string;
 }
 
 /** The Workbench: every control, page by page of the library's API. */
@@ -80,6 +82,7 @@ export const SHELL_PAGES: (LabPage & {
   {
     path: 'scenarios',
     counterpart: 'explore/feature-health',
+    settings: 'scenarios',
     group: 'Telemetry',
     label: 'Scenarios',
     load: () => import('./pages/scenarios.page').then((m) => m.ScenariosPage)
@@ -87,6 +90,7 @@ export const SHELL_PAGES: (LabPage & {
   {
     path: 'bi',
     counterpart: 'explore/feature-usage',
+    settings: 'bi-events',
     group: 'Telemetry',
     label: 'BI events',
     load: () => import('./pages/bi.page').then((m) => m.BIPage)
@@ -94,6 +98,7 @@ export const SHELL_PAGES: (LabPage & {
   {
     path: 'logging',
     counterpart: 'explore/feature-logs',
+    settings: 'logging',
     group: 'Telemetry',
     label: 'Logging',
     load: () => import('./pages/logging.page').then((m) => m.LoggingPage)
@@ -101,6 +106,7 @@ export const SHELL_PAGES: (LabPage & {
   {
     path: 'identity',
     counterpart: 'explore',
+    settings: 'app-identity',
     group: 'Common',
     label: 'Identity',
     load: () => import('./pages/identity.page').then((m) => m.IdentityPage)
@@ -108,6 +114,7 @@ export const SHELL_PAGES: (LabPage & {
   {
     path: 'privacy',
     counterpart: 'explore/personal-data',
+    settings: 'privacy',
     group: 'Common',
     label: 'Privacy',
     load: () => import('./pages/privacy.page').then((m) => m.PrivacyPage)
@@ -115,6 +122,7 @@ export const SHELL_PAGES: (LabPage & {
   {
     path: 'lifecycle',
     counterpart: 'explore',
+    settings: 'delivery',
     group: 'Common',
     label: 'Lifecycle',
     load: () => import('./pages/lifecycle.page').then((m) => m.LifecyclePage)
@@ -122,6 +130,7 @@ export const SHELL_PAGES: (LabPage & {
   {
     path: 'iframe',
     counterpart: 'explore/apps-inside-apps',
+    settings: 'delivery',
     group: 'Embedded apps',
     label: 'Iframe',
     load: () => import('./pages/fragment.page').then((m) => m.FragmentPage)
@@ -129,6 +138,7 @@ export const SHELL_PAGES: (LabPage & {
   {
     path: 'web-fragment',
     counterpart: 'explore/apps-inside-apps',
+    settings: 'delivery',
     group: 'Embedded apps',
     label: 'Web Fragment',
     load: () =>
@@ -137,13 +147,15 @@ export const SHELL_PAGES: (LabPage & {
   {
     path: 'inspector',
     counterpart: 'explore',
+    settings: 'event-inspector',
     group: 'Tools',
     label: 'Event Inspector',
     load: () => import('./pages/inspector.page').then((m) => m.InspectorPage)
   },
   {
     path: 'wire',
-    counterpart: 'explore',
+    counterpart: 'explore/when-rum-fails',
+    settings: 'rum-broker',
     group: 'Tools',
     label: 'On the wire',
     load: () => import('./pages/wire.page').then((m) => m.WirePage)
@@ -168,6 +180,7 @@ export const EXPLORE_PAGES: (LabPage & {
   {
     path: 'explore/feature-health',
     counterpart: 'scenarios',
+    settings: 'scenarios',
     group: 'Your features',
     label: 'Feature health',
     short: 'Health',
@@ -178,6 +191,7 @@ export const EXPLORE_PAGES: (LabPage & {
   {
     path: 'explore/feature-usage',
     counterpart: 'bi',
+    settings: 'bi-events',
     group: 'Your features',
     label: 'Feature usage',
     short: 'Usage',
@@ -188,6 +202,7 @@ export const EXPLORE_PAGES: (LabPage & {
   {
     path: 'explore/feature-logs',
     counterpart: 'logging',
+    settings: 'logging',
     group: 'Your features',
     label: 'Feature logs',
     short: 'Logs',
@@ -197,6 +212,7 @@ export const EXPLORE_PAGES: (LabPage & {
   {
     path: 'explore/personal-data',
     counterpart: 'privacy',
+    settings: 'privacy',
     group: 'Your app',
     label: 'Personal data',
     question: 'Does personal data stay out of what is sent?',
@@ -205,7 +221,8 @@ export const EXPLORE_PAGES: (LabPage & {
   },
   {
     path: 'explore/when-rum-fails',
-    counterpart: 'settings/rum-broker',
+    counterpart: 'wire',
+    settings: 'rum-broker',
     group: 'Your app',
     label: 'When RUM fails',
     question: 'What happens to the app when RUM is down?',
@@ -214,6 +231,7 @@ export const EXPLORE_PAGES: (LabPage & {
   {
     path: 'explore/apps-inside-apps',
     counterpart: 'iframe',
+    settings: 'delivery',
     group: 'Your app',
     label: 'Apps inside apps',
     question: 'How does an embedded app report through the page around it?',
@@ -223,8 +241,8 @@ export const EXPLORE_PAGES: (LabPage & {
 
 /**
  * Settings, opened from the header rather than listed with the pages: it
- * sets up the run they all share, rather than being one of them. It takes
- * the whole page, with a page for each section.
+ * sets up the run they all share, rather than being one of them. It lies over
+ * the page it was opened from, with an address for each section.
  */
 export const SHELL_SETTINGS = { path: 'settings', label: 'Settings' };
 

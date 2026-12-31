@@ -173,14 +173,19 @@ event as each step closes** (`emitLifecycleEvents`) lets the Event Inspector
 follow it live, and its **Same scenario** shows that one's events alone. There
 is no pause, as the library has none.
 
-**Settings**, opened from the header's gear, and closed by it again, sets
-up the run every page shares. It takes the whole page, the lab's nav giving way to its own: a page
-per section, listed beside it by area, each saying where its settings are
-kept and when they apply: in the URL, on the lab's server for every tab, or,
-for the debug flags, in this browser's localStorage, where the library reads
-them. Closing it (✕, or the gear) goes back to the page it was opened from,
-even after the reload that applies its changes. Leaving it, however, the logo
-and Back too, asks first when changes not applied would be lost.
+**Settings**, opened from the header's gear, sets up the run every page
+shares. It is part of neither area: it opens as a sheet over the page, whose
+menu stays in sight beside it, dimmed, with an address of its own, so links to
+it, a reload and Back work. It has a page per section, listed beside it by
+area, and opens at the one about the page it was opened from: BI events from
+**BI events** or **Usage**, RUM broker from **When RUM fails**, and the
+Overview from **Home**. Each section says where its settings are kept and when
+they apply: in the URL, on the lab's server for every tab, or, for the debug
+flags, in this browser's localStorage, where the library reads them. **Back
+to** the page it was opened from closes it, as do the gear, Escape and the
+dimmed part, even after the reload that applies its changes. Leaving it,
+however, the logo and Back too, asks first when there are changes not applied:
+to keep editing, or to apply or discard them and close.
 **Library**: App identity, Delivery, Scenarios, BI events, Logging, Privacy &
 redaction and Event Inspector. **Mock backend**: RUM broker and App monitor.
 **Diagnostics**: Debug flags, which apply at once. **Advanced**: Configuration
@@ -195,7 +200,8 @@ lists both, to undo or reset each, or to reset all of them at once; the
 modified ones by where they are kept, so it's plain what a link carries.
 **Find a setting** finds one by its name, its name in the JSON or what it
 does, and shows it in its section; pressing `/` outside a field jumps to it.
-On a narrow screen the sections fold into a picker.
+On a narrow screen the sheet takes the full width, and the sections fold into
+a picker.
 
 The header's logo and name lead to Explore's **Home** page,
 from either area. In the Workbench, the header's chips show how this

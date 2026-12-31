@@ -106,7 +106,7 @@ test("the header's logo and name lead to Explore's Home, from either area, keepi
   await expect(page).toHaveURL(/\/explore\?destination=noop$/);
   await expect(page.getByRole('main').locator('h1').first()).toHaveText('Home');
 
-  // Out of Settings too, which hides the lab's nav.
+  // Out of Settings too.
   await page
     .locator('.lab-header')
     .getByRole('button', { name: 'Settings', exact: true })

@@ -20,7 +20,7 @@ import { LAB_SETTINGS_APPLIES } from '../../lab/lab-settings-fields';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="lab-page">
-      <h1>Settings</h1>
+      <h1>Overview</h1>
       <p>
         What the next load runs with, by section: how the lab starts, the
         library's settings and the mock backend's answers. Changes wait until

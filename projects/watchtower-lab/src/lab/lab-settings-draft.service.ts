@@ -362,7 +362,7 @@ export class LabSettingsDraft {
    * Sets the broker, then reloads with the overlay and how the lab is to
    * start. Nothing changes while either JSON is wrong.
    */
-  async apply(): Promise<void> {
+  async apply(path = this.window.location.pathname): Promise<void> {
     const overlay = this.overlay();
     const brokerConfig = this.brokerObject();
     this.overlayError.set(
@@ -375,7 +375,7 @@ export class LabSettingsDraft {
     await this.wire.setBrokerMode(this.mode());
     await this.wire.setTelemetries(this.telemetries());
     await this.wire.setBrokerConfig(brokerConfig);
-    this.reload(overlay, this.start());
+    this.reload(path, overlay, this.start());
   }
 
   /** Every change dropped: back to what is applied. */
@@ -691,10 +691,12 @@ export class LabSettingsDraft {
   }
 
   /** Starts the lab again, with `config`, and as `start` says. */
-  private reload(config: Record<string, unknown>, start: LabStart): void {
-    this.window.location.assign(
-      `${this.window.location.pathname}${labSearch({ ...start, config })}`
-    );
+  private reload(
+    path: string,
+    config: Record<string, unknown>,
+    start: LabStart
+  ): void {
+    this.window.location.assign(`${path}${labSearch({ ...start, config })}`);
   }
 
   /** As the library reads them: a list of logger names is not "on". */

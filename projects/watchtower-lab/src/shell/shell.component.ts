@@ -8,6 +8,7 @@ import {
   DOCUMENT,
   ElementRef,
   inject,
+  Injector,
   PLATFORM_ID,
   signal,
   viewChild
@@ -17,7 +18,6 @@ import {
   NavigationEnd,
   Router,
   RouterLink,
-  RouterLinkActive,
   RouterOutlet
 } from '@angular/router';
 import {
@@ -77,7 +77,6 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
     LabRunBannerComponent,
     NgTemplateOutlet,
     RouterLink,
-    RouterLinkActive,
     RouterOutlet
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -139,6 +138,7 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
         <span class="lab-header-button__name">Event Inspector</span>
       </button>
       <button
+        #gear
         type="button"
         class="lab-header-icon"
         [class.lab-header-icon--active]="inSettings()"
@@ -196,101 +196,101 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
       }
     </ng-template>
 
-    <div class="lab-layout">
-      <div
-        class="lab-layout__grid"
-        [class.lab-layout__grid--whole]="inSettings()">
-        @if (!inSettings()) {
-          <nav class="lab-nav" aria-label="Lab pages">
-            <button
-              #navToggle
-              type="button"
-              class="lab-nav__toggle"
-              aria-controls="lab-nav-pages"
-              [attr.aria-expanded]="navOpen()"
-              (click)="navOpen.set(!navOpen())">
-              <span aria-hidden="true">☰</span> Pages
-              <span class="lab-nav__current"
-                ><span aria-hidden="true">·</span> {{ current() }}</span
+    <div class="lab-layout" [class.lab-layout--under]="inSettings()">
+      <div class="lab-layout__grid">
+        <!-- Under Settings it is only to be seen. -->
+        <nav
+          class="lab-nav"
+          aria-label="Lab pages"
+          [attr.inert]="inSettings() ? '' : null">
+          <button
+            #navToggle
+            type="button"
+            class="lab-nav__toggle"
+            aria-controls="lab-nav-pages"
+            [attr.aria-expanded]="navOpen()"
+            (click)="navOpen.set(!navOpen())">
+            <span aria-hidden="true">☰</span> Pages
+            <span class="lab-nav__current"
+              ><span aria-hidden="true">·</span> {{ current() }}</span
+            >
+          </button>
+          <div
+            id="lab-nav-pages"
+            class="lab-nav__pages"
+            [class.lab-nav__pages--open]="navOpen()">
+            <div class="lab-area" role="group" aria-label="Lab area">
+              <a
+                class="lab-area__option"
+                [class.lab-area__option--current]="area() === 'explore'"
+                [attr.aria-current]="area() === 'explore' ? 'true' : null"
+                [routerLink]="switchTo().explore"
+                queryParamsHandling="preserve"
+                >Explore</a
               >
-            </button>
-            <div
-              id="lab-nav-pages"
-              class="lab-nav__pages"
-              [class.lab-nav__pages--open]="navOpen()">
-              <div class="lab-area" role="group" aria-label="Lab area">
-                <a
-                  class="lab-area__option"
-                  [class.lab-area__option--current]="area() === 'explore'"
-                  [attr.aria-current]="area() === 'explore' ? 'true' : null"
-                  [routerLink]="switchTo().explore"
-                  queryParamsHandling="preserve"
-                  >Explore</a
-                >
-                <a
-                  class="lab-area__option"
-                  [class.lab-area__option--current]="area() === 'workbench'"
-                  [attr.aria-current]="area() === 'workbench' ? 'true' : null"
-                  [routerLink]="switchTo().workbench"
-                  queryParamsHandling="preserve"
-                  >Workbench</a
-                >
-              </div>
-              <p class="lab-area__about">{{ areaAbout() }}</p>
-              @if (area() === 'explore') {
-                <ul>
+              <a
+                class="lab-area__option"
+                [class.lab-area__option--current]="area() === 'workbench'"
+                [attr.aria-current]="area() === 'workbench' ? 'true' : null"
+                [routerLink]="switchTo().workbench"
+                queryParamsHandling="preserve"
+                >Workbench</a
+              >
+            </div>
+            <p class="lab-area__about">{{ areaAbout() }}</p>
+            @if (area() === 'explore') {
+              <ul>
+                <li>
+                  <a
+                    [routerLink]="start.path"
+                    queryParamsHandling="preserve"
+                    [class.active]="start.path === page()?.path"
+                    [attr.aria-current]="
+                      start.path === page()?.path ? 'page' : null
+                    "
+                    >{{ start.label }}</a
+                  >
+                </li>
+              </ul>
+            }
+            @for (group of groups(); track group.name) {
+              <p class="lab-nav__group" [id]="'lab-nav-group-' + $index">
+                {{ group.name }}
+              </p>
+              <ul [attr.aria-labelledby]="'lab-nav-group-' + $index">
+                @for (item of group.pages; track item.path) {
                   <li>
                     <a
-                      [routerLink]="start.path"
+                      [routerLink]="item.path"
                       queryParamsHandling="preserve"
-                      routerLinkActive="active"
-                      [routerLinkActiveOptions]="{ exact: true }"
-                      ariaCurrentWhenActive="page"
-                      >{{ start.label }}</a
-                    >
+                      [class.active]="item.path === page()?.path"
+                      [attr.aria-current]="
+                        item.path === page()?.path ? 'page' : null
+                      "
+                      >{{ item.short ?? item.label }}
+                      @if (
+                        item.path === 'scenarios' && live.phase() === 'running'
+                      ) {
+                        <span class="lab-nav__running"
+                          ><span class="cps-sr-only"
+                            >(one is running)</span
+                          ></span
+                        >
+                      }
+                    </a>
                   </li>
-                </ul>
-              }
-              @for (group of groups(); track group.name) {
-                <p class="lab-nav__group" [id]="'lab-nav-group-' + $index">
-                  {{ group.name }}
-                </p>
-                <ul [attr.aria-labelledby]="'lab-nav-group-' + $index">
-                  @for (page of group.pages; track page.path) {
-                    <li>
-                      <a
-                        [routerLink]="page.path"
-                        queryParamsHandling="preserve"
-                        routerLinkActive="active"
-                        [routerLinkActiveOptions]="{ exact: true }"
-                        ariaCurrentWhenActive="page"
-                        >{{ page.short ?? page.label }}
-                        @if (
-                          page.path === 'scenarios' &&
-                          live.phase() === 'running'
-                        ) {
-                          <span class="lab-nav__running"
-                            ><span class="cps-sr-only"
-                              >(one is running)</span
-                            ></span
-                          >
-                        }
-                      </a>
-                    </li>
-                  }
-                </ul>
-              }
-            </div>
-          </nav>
-        }
-        <!-- Settings has a main of its own, padded as this one, beside its
-           list of sections as this one is beside the nav. One outlet,
-           either way, so moving into Settings doesn't build its page
+                }
+              </ul>
+            }
+          </div>
+        </nav>
+        <!-- Settings has a main of its own, beside its list of sections. One
+           outlet, either way, so moving into Settings doesn't build its page
            twice. -->
         <div
           [class.lab-main]="!inSettings()"
           [attr.role]="inSettings() ? null : 'main'">
-          @if (area() === 'explore') {
+          @if (area() === 'explore' && !inSettings()) {
             <lab-run-banner />
           }
           <router-outlet />
@@ -374,21 +374,31 @@ export class ShellComponent {
 
   /** Whether the folded nav is open, on a narrow screen. */
   protected readonly navOpen = signal(false);
-  /** Read from the address at first, so Settings never shows the nav. */
+  /** Read from the address at first, so Settings is one from the start. */
   private readonly path = signal(
     (inject(DOCUMENT).location?.pathname ?? '').replace(/^\//, '')
   );
 
-  /** The lab page shown, if one is: none in Settings. */
-  private readonly page = computed(
-    () =>
-      PAGES.find((page) => page.path === this.path()) ??
-      SHELL_PAGES.find((page) => page.path === this.path().split('/')[0])
+  /** Settings lies over the page it was opened from, and belongs to none. */
+  protected readonly inSettings = computed(
+    () => this.path().split('/')[0] === SHELL_SETTINGS.path
   );
 
-  /** Explore, or the Workbench — Settings included: from the address. */
+  /** The lab page's path: under Settings, the one it leads back to. */
+  private readonly pagePath = computed(() =>
+    this.inSettings() ? this.returnPage.page().path : this.path()
+  );
+
+  /** The lab page shown, or under Settings. */
+  protected readonly page = computed(
+    () =>
+      PAGES.find((page) => page.path === this.pagePath()) ??
+      SHELL_PAGES.find((page) => page.path === this.pagePath().split('/')[0])
+  );
+
+  /** Explore, or the Workbench: the page's. */
   protected readonly area = computed(() =>
-    /^explore(\/|$)/.test(this.path()) ? 'explore' : 'workbench'
+    /^explore(\/|$)/.test(this.pagePath()) ? 'explore' : 'workbench'
   );
 
   /**
@@ -410,11 +420,6 @@ export class ShellComponent {
 
   protected readonly current = computed(() => this.page()?.label ?? '');
 
-  /** Settings takes the whole page: its sections are its only nav. */
-  protected readonly inSettings = computed(
-    () => this.path().split('/')[0] === SHELL_SETTINGS.path
-  );
-
   private readonly credentials = inject(LabRumCredentialsProvider);
   protected readonly broker = computed(() =>
     inEffect(
@@ -433,15 +438,18 @@ export class ShellComponent {
 
   private readonly sink = inject(UwtTelemetrySink);
   private readonly document = inject(DOCUMENT);
-  // Not there in Settings.
   private readonly navToggle =
     viewChild<ElementRef<HTMLButtonElement>>('navToggle');
+
+  private readonly gear =
+    viewChild.required<ElementRef<HTMLButtonElement>>('gear');
 
   private readonly runSettings =
     viewChild<ElementRef<HTMLDetailsElement>>('runSettings');
 
   private readonly router = inject(Router);
   private readonly returnPage = inject(LabReturnPage);
+  private readonly injector = inject(Injector);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
 
   constructor() {
@@ -454,11 +462,17 @@ export class ShellComponent {
         takeUntilDestroyed()
       )
       .subscribe(() => {
+        const wasInSettings = this.inSettings();
         this.path.set(this.router.url.split(/[?#]/)[0].replace(/^\//, ''));
         this.navOpen.set(false);
         const page = this.page();
-        if (page) {
+        if (page && !this.inSettings()) {
           this.returnPage.set({ path: page.path, label: page.label });
+          if (wasInSettings) {
+            afterNextRender(() => this.focusGear(), {
+              injector: this.injector
+            });
+          }
         }
         // Its chips lead into Settings: it folds away once one is followed.
         this.runSettings()?.nativeElement.removeAttribute('open');
@@ -485,16 +499,24 @@ export class ShellComponent {
     });
   }
 
-  /** Focuses the page's content; handled here, so the router stays out. */
-  /** Into Settings, or out of it, back to the page it was opened from. */
+  /**
+   * Into Settings, at the section about the page shown, or out of it, back to
+   * the page it was opened from.
+   */
   protected async toggleSettings(): Promise<void> {
     const path = this.inSettings()
       ? this.returnPage.page().path
-      : SHELL_SETTINGS.path;
-    // An Explore page's path has more than one segment.
-    await this.router.navigate(['/', ...path.split('/')], {
+      : `${SHELL_SETTINGS.path}/${this.page()?.settings ?? ''}`;
+    await this.router.navigate([`/${path}`], {
       queryParamsHandling: 'preserve'
     });
+  }
+
+  /** Once Settings has closed, unless a link that led out of it has the focus. */
+  private focusGear(): void {
+    if (this.document.activeElement === this.document.body) {
+      this.gear().nativeElement.focus();
+    }
   }
 
   /** Offers whoever isn't signed in, and the page about it from elsewhere. */

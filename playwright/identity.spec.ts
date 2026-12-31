@@ -102,7 +102,9 @@ test('the header says who is signed in, and signs others in and out, without lea
   await expect(page.locator('.lab-status')).not.toContainText(BEN);
   await expect(page.getByRole('main').locator('h1')).toHaveText('BI events');
 
-  // Settings, which has no nav, too; and from the keyboard.
+  // Over Settings too; and from the keyboard. While the menu closes, it
+  // can't be opened again.
+  await expect(items).toHaveCount(0);
   await navigate(page, 'Settings');
   await user.focus();
   await page.keyboard.press('Enter');
@@ -111,6 +113,9 @@ test('the header says who is signed in, and signs others in and out, without lea
     'Sign in as Ben',
     'More on Identity'
   ]);
+  // Fully open: before that, Escape closes it but loses the focus.
+  await expect(items.first()).toBeFocused();
+  await expect(page.locator('.cps-menu-container')).toHaveCSS('opacity', '1');
   await page.keyboard.press('Escape');
   await expect(items).toHaveCount(0);
   await expect(user).toBeFocused();
@@ -119,7 +124,7 @@ test('the header says who is signed in, and signs others in and out, without lea
   await page.keyboard.press('Enter');
   await expect(user).toHaveText('Anna');
   await expect(page.getByRole('main').locator('h1').first()).toHaveText(
-    'Settings'
+    'BI events'
   );
 });
 

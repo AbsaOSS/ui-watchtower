@@ -9,7 +9,9 @@ export const SETTINGS_ROUTES: Routes = [
   {
     path: '',
     component: SettingsPage,
-    canDeactivate: [(page: SettingsPage) => page.mayLeave()],
+    canDeactivate: [
+      (page: SettingsPage, _route, _state, next) => page.mayLeave(next.url)
+    ],
     children: [
       {
         path: '',

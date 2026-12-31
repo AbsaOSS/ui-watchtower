@@ -213,7 +213,8 @@ export async function sessionStarted(page: Page): Promise<string> {
 /**
  * Moves to another lab page within the app, keeping its state — through the
  * folded nav's button too, as on a narrow screen or beside a pane. Settings
- * opens from the header's icon, and is left by closing it.
+ * opens from the header's icon, over the page and at its section, and is left
+ * by closing it.
  */
 export async function navigate(page: Page, label: string): Promise<void> {
   if (label === 'Settings') {
@@ -221,15 +222,14 @@ export async function navigate(page: Page, label: string): Promise<void> {
       .locator('.lab-header')
       .getByRole('button', { name: 'Settings', exact: true })
       .click();
-    await expect(page.getByRole('main').locator('h1').first()).toHaveText(
-      label
-    );
+    await expect(page.locator('.lab-sheet h1')).toBeVisible();
     return;
   }
-  // Settings has no nav of the lab's pages: out of it first.
-  if (!(await page.locator('.lab-nav').count())) {
-    await page.getByRole('button', { name: 'Close settings' }).click();
-    await expect(page.locator('.lab-nav')).toHaveCount(1);
+  // Settings lies over the nav of the lab's pages: out of it first.
+  const sheet = page.locator('.lab-sheet');
+  if (await sheet.count()) {
+    await sheet.getByRole('button', { name: /^Back to / }).click();
+    await expect(sheet).toHaveCount(0);
   }
   const fold = page.locator('.lab-nav__toggle');
   if (
@@ -256,9 +256,7 @@ export async function settingsSection(
   await link.click();
   await expect(link).toHaveAttribute('aria-current', 'page');
   // For a frame both sections are there, the new one not yet filled in.
-  await expect(page.getByRole('main').locator('h1').first()).toHaveText(
-    label === 'Overview' ? 'Settings' : label
-  );
+  await expect(page.getByRole('main').locator('h1').first()).toHaveText(label);
 }
 
 /**

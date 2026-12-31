@@ -109,6 +109,11 @@ test('Settings with settings modified and changes not applied, marked in its lis
     page.getByRole('region', { name: 'Changes not applied' })
   ).toBeVisible();
   expect(await violations(page)).toEqual([]);
+
+  // And as it asks before closing.
+  await page.getByRole('button', { name: /^Back to / }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(await violations(page)).toEqual([]);
 });
 
 test('the Event Inspector with events, rows open, a filter being built with its help, and the Export menu open: no violations, and readable colours', async ({
