@@ -8,19 +8,25 @@ import {
 } from '@angular/core';
 import { UwtTelemetrySink } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonComponent, CpsSwitchComponent } from 'cps-ui-kit';
+import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
 import { LabRumEvent, LabWire } from '../../lab/lab-wire.service';
 
 @Component({
   selector: 'lab-wire-page',
-  imports: [CpsButtonComponent, CpsSwitchComponent],
+  imports: [CpsButtonComponent, CpsSwitchComponent, LabSettingLinkComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="lab-page">
       <h1>On the wire</h1>
       <p>
         What the lab's mock backend actually received — the other side of what
-        the app, and the Event Inspector, say was sent. Newest first. The mock
-        RUM broker is set up in Settings.
+        the app, and the Event Inspector, say was sent. Newest first.
+      </p>
+      <p>
+        The mock RUM broker is set to answer
+        <code>{{ wire.brokerMode() }}</code
+        >.
+        <lab-setting-link setting="rum.mode" />
       </p>
 
       <div class="lab-card">

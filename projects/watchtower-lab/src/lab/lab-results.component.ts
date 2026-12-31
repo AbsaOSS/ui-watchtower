@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   inject,
+  input,
   signal
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -10,7 +11,8 @@ import {
   UwtTelemetryMonitor,
   UwtTelemetryObservedEvent
 } from '@absaoss-cps/ngx-ui-watchtower';
-import { LAB_OPTIONS, labOff } from './lab-options';
+import { LabOffComponent } from './lab-off.component';
+import { LabSettingLinkComponent } from './lab-setting-link.component';
 import { labArrivals, LabWire } from './lab-wire.service';
 
 /** How many of the page's latest events are listed. */
@@ -57,15 +59,14 @@ function nameOf(event: UwtTelemetryObservedEvent): string {
  */
 @Component({
   selector: 'lab-results',
+  imports: [LabOffComponent, LabSettingLinkComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'lab-results' },
   template: `
     <h2>Results</h2>
     <ng-content />
     <h3>Sent from this page</h3>
-    @if (off) {
-      <p>Off in this run: {{ off }}.</p>
-    }
+    <lab-off />
     @if (items().length === 0) {
       <p>Nothing yet.</p>
     } @else {
@@ -85,12 +86,18 @@ function nameOf(event: UwtTelemetryObservedEvent): string {
         }
       </ol>
     }
+    @if (console(); as flag) {
+      <p>
+        The browser's console can show each one too.
+        <lab-setting-link [setting]="flag" label="Set up" />
+      </p>
+    }
     <p class="cps-sr-only" role="status">{{ said() }}</p>
   `
 })
 export class LabResultsComponent {
-  /** Why some buttons send nothing, or `''`. */
-  protected readonly off = labOff(inject(LAB_OPTIONS)).join(', ');
+  /** The debug flag for what the page sends, by its id; none to leave it out. */
+  readonly console = input<string>();
 
   private readonly wire = inject(LabWire);
   private readonly sent = signal<readonly UwtTelemetryObservedEvent[]>([]);

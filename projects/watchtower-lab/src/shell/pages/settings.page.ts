@@ -25,13 +25,11 @@ import {
 } from 'cps-ui-kit';
 import { filter } from 'rxjs';
 import { LabReturnPage } from '../../lab/lab-return-page';
-import {
-  LabSettingsDraft,
-  labSettingId
-} from '../../lab/lab-settings-draft.service';
+import { LabSettingsDraft } from '../../lab/lab-settings-draft.service';
 import {
   LAB_SETTINGS_AREAS,
   LAB_SETTINGS_SECTIONS,
+  labSettingId,
   labSettingName
 } from '../../lab/lab-settings-fields';
 

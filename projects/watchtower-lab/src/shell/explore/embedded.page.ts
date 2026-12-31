@@ -28,6 +28,7 @@ provideUwtTelemetryBroadcastHost(channelName)`;
       lead="A page can be made of several apps: a shell, and apps it embeds, in an iframe or as a Web Fragment. Either way, an embedded app hands its telemetry to the shell, which sends it once, so RUM sees one session and one user."
       [workbench]="workbench"
       [match]="match"
+      [features]="['scenarios', 'BI events', 'logging']"
       [code]="code">
       <div class="lab-card">
         <h2>An embedded app</h2>

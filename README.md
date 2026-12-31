@@ -203,9 +203,16 @@ does, and shows it in its section; pressing `/` outside a field jumps to it.
 On a narrow screen the sheet takes the full width, and the sections fold into
 a picker.
 
+Pages lead to their settings too. Where one names a setting's value, it is
+this run's, with a link beside it to that setting: **Change** beside the
+Event Inspector's shortcut, the window for repeated BI events or a logger's
+level. Where a setting keeps something from working, the page says so, with a
+link such as **Turn on scenarios**; with the Event Inspector off, its button in
+the header is that link. Closing Settings goes back to the link that opened it.
+
 The header's logo and name lead to Explore's **Home** page,
 from either area. In the Workbench, the header's chips show how this
-load runs, each a link to its setting;
+load runs, each a link to that setting;
 where the broker is set differently for the next one, its chip says so:
 `broker: ok → null after reload`. On a narrow screen, or beside a docked
 pane, the chips fold behind **Run settings**, and the page list behind
@@ -278,7 +285,8 @@ hydration, both fragment pages, an embedded app closed while its scenario runs
 or going on with the shell's, two tabs on
 their own channels or one shared, a custom destination, every broker mode
 and RUM's start-up and refresh, RUM's telemetries, the library's settings
-through the URL, the debug flags, and the Event Inspector's docks,
+through the URL, the links from the pages to them, the debug flags, and the
+Event Inspector's docks,
 shortcut, pause, kinds, search, filters, export, paging, resizing, links
 between an error and its log event, and events kept from before opening —
 Explore's topics, each followed to the mock backend, its banner and the area

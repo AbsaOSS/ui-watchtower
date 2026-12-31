@@ -166,7 +166,9 @@ html {
   position: relative;
   height: calc(100dvh - var(--uwt-inspector-inset-bottom, 0px));
   min-height: 0;
-  overflow: hidden;
+  // Not hidden, which a script can still scroll: showing a setting would move
+  // the sheet, its bar under the header.
+  overflow: clip;
 }
 
 .lab-scrim {
@@ -985,6 +987,21 @@ html.lab-insets {
   }
 }
 
+// The links in a page's text, in the brand's colour. As weak as an element, so
+// that those with a look of their own keep it.
+:where(.lab-main) a {
+  color: var(--cps-color-calm);
+
+  &:focus-visible {
+    @include cps.focus-ring;
+  }
+}
+
+// What they wrap is their parent's: a card's paragraph, or nothing at all.
+:is(lab-off, lab-logger-level) {
+  display: contents;
+}
+
 .lab-table {
   width: 100%;
   border-collapse: collapse;
@@ -1537,7 +1554,8 @@ html.lab-insets {
     font-size: 0.95rem;
   }
 
-  > p {
+  > p,
+  > lab-off p {
     margin: 0;
     color: var(--cps-text-secondary);
     font-size: 0.9rem;
@@ -1744,7 +1762,8 @@ html.lab-insets {
     margin: 0;
     font-size: 1.1rem;
   }
-  > p {
+  > p,
+  > lab-off p {
     margin: 0;
     color: var(--cps-text-secondary);
     font-size: 0.9rem;

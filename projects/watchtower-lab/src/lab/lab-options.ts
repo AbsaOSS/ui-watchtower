@@ -114,16 +114,34 @@ export function labOptions(search: string): LabOptions {
   };
 }
 
-/** What is off in a run, as people read it: all telemetry, or some features. */
-export function labOff({ telemetry, config }: LabOptions): string[] {
+/** A feature that can be off on its own, as people read it. */
+export type LabFeature = 'scenarios' | 'BI events' | 'logging';
+
+/** Something off in a run, and the setting that turns it on, by its id. */
+export interface LabOff {
+  name: LabFeature | 'telemetry';
+  setting: string;
+}
+
+/**
+ * What is off in a run: all telemetry, or some features — of those in `of`,
+ * when given.
+ */
+export function labOff(
+  { telemetry, config }: LabOptions,
+  of: LabFeature[] = ['scenarios', 'BI events', 'logging']
+): LabOff[] {
   if (!telemetry) {
-    return ['telemetry'];
+    return [{ name: 'telemetry', setting: 'start.telemetry' }];
   }
-  return [
-    ...(config.scenarios?.enabled === false ? ['scenarios'] : []),
-    ...(config.bi?.enabled === false ? ['BI events'] : []),
-    ...(config.logging?.enabled === false ? ['logging'] : [])
-  ];
+  const sections = {
+    scenarios: 'scenarios',
+    'BI events': 'bi',
+    logging: 'logging'
+  } as const;
+  return of
+    .filter((name) => config[sections[name]]?.enabled === false)
+    .map((name) => ({ name, setting: `${sections[name]}.enabled` }));
 }
 
 /** The query string that starts the lab with `options`. */

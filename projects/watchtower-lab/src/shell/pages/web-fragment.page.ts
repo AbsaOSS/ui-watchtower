@@ -1,13 +1,16 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  CUSTOM_ELEMENTS_SCHEMA
+  CUSTOM_ELEMENTS_SCHEMA,
+  inject
 } from '@angular/core';
 import { LabAcrossAppsComponent } from '../../lab/lab-across-apps.component';
+import { LAB_OPTIONS } from '../../lab/lab-options';
+import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
 
 @Component({
   selector: 'lab-web-fragment-page',
-  imports: [LabAcrossAppsComponent],
+  imports: [LabAcrossAppsComponent, LabSettingLinkComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
@@ -19,12 +22,16 @@ import { LabAcrossAppsComponent } from '../../lab/lab-across-apps.component';
         shadow root, as ordinary content of the page, not as a framed document
         of its own. Its JavaScript still runs in a hidden iframe, for a clean
         context. The gateway in the lab's server routes its files. It forwards
-        to this shell over this tab's channel, so its events show in the Event
-        Inspector marked ↪ Web Fragment app.
+        to this shell over
+        {{ shared ? 'the channel every tab shares' : "this tab's channel" }}, so
+        its events show in the Event Inspector marked ↪ Web Fragment app.
+        <lab-setting-link setting="start.channel" label="Change the channel" />
       </p>
       <web-fragment class="lab-embed" fragment-id="lab-fragment"></web-fragment>
       <lab-across-apps />
     </section>
   `
 })
-export class WebFragmentPage {}
+export class WebFragmentPage {
+  protected readonly shared = inject(LAB_OPTIONS).channel === 'shared';
+}

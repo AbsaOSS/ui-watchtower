@@ -131,11 +131,18 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
       <button
         type="button"
         class="lab-header-button"
-        aria-label="Event Inspector"
-        [attr.aria-pressed]="inspector.isOpen()"
-        (click)="inspector.isOpen() ? inspector.close() : inspector.open()">
+        data-setting="start.inspector"
+        [attr.aria-label]="
+          inspectorOff
+            ? 'Event Inspector: off. Turn it on, in Settings'
+            : 'Event Inspector'
+        "
+        [attr.aria-pressed]="inspectorOff ? null : inspector.isOpen()"
+        (click)="toggleInspector()">
         <cps-icon class="lab-header-button__icon" icon="eye" size="1.25rem" />
-        <span class="lab-header-button__name">Event Inspector</span>
+        <span class="lab-header-button__name"
+          >Event Inspector{{ inspectorOff ? ': off' : '' }}</span
+        >
       </button>
       <button
         #gear
@@ -157,24 +164,32 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
       <a
         class="lab-chip"
         routerLink="/settings/delivery"
+        fragment="start.destination"
+        data-setting="start.destination"
         queryParamsHandling="preserve"
         >destination: {{ options.destination }}</a
       >
       <a
         class="lab-chip"
         routerLink="/settings/delivery"
+        fragment="start.telemetry"
+        data-setting="start.telemetry"
         queryParamsHandling="preserve"
         >telemetry: {{ options.telemetry ? 'on' : 'off' }}</a
       >
       <a
         class="lab-chip"
         routerLink="/settings/rum-broker"
+        fragment="rum.mode"
+        data-setting="rum.mode"
         queryParamsHandling="preserve"
         >broker: {{ broker() }}</a
       >
       <a
         class="lab-chip"
         routerLink="/settings/rum-broker"
+        fragment="rum.telemetries"
+        data-setting="rum.telemetries"
         queryParamsHandling="preserve"
         >rum telemetries: {{ telemetries() }}</a
       >
@@ -182,6 +197,8 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
         <a
           class="lab-chip"
           routerLink="/settings/delivery"
+          fragment="start.channel"
+          data-setting="start.channel"
           queryParamsHandling="preserve"
           >channel: shared</a
         >
@@ -329,6 +346,8 @@ export class ShellComponent {
   protected readonly live = inject(LabLiveScenario);
   protected readonly wire = inject(LabWire);
   protected readonly inspector = inject(UwtEventInspectorService);
+  /** Off, it can't open: its button leads to the setting that turns it on. */
+  protected readonly inspectorOff = this.options.inspector === 'off';
   protected readonly identity = signal<{ sessionId?: string; userId?: string }>(
     {}
   );
@@ -466,13 +485,19 @@ export class ShellComponent {
         this.path.set(this.router.url.split(/[?#]/)[0].replace(/^\//, ''));
         this.navOpen.set(false);
         const page = this.page();
+        const { setting } = this.returnPage.page();
         if (page && !this.inSettings()) {
           this.returnPage.set({ path: page.path, label: page.label });
           if (wasInSettings) {
-            afterNextRender(() => this.focusGear(), {
+            afterNextRender(() => this.focusWayIn(setting), {
               injector: this.injector
             });
           }
+        } else if (!wasInSettings) {
+          this.returnPage.set({
+            ...this.returnPage.page(),
+            setting: this.router.parseUrl(this.router.url).fragment ?? undefined
+          });
         }
         // Its chips lead into Settings: it folds away once one is followed.
         this.runSettings()?.nativeElement.removeAttribute('open');
@@ -512,10 +537,33 @@ export class ShellComponent {
     });
   }
 
-  /** Once Settings has closed, unless a link that led out of it has the focus. */
-  private focusGear(): void {
-    if (this.document.activeElement === this.document.body) {
-      this.gear().nativeElement.focus();
+  /**
+   * Once Settings has closed, unless a link that led out of it has the focus:
+   * to the link that opened it at a setting, the page's rather than the
+   * header's when both lead there, or else to the gear.
+   */
+  private focusWayIn(setting?: string): void {
+    const links = [
+      ...this.document.querySelectorAll<HTMLElement>('[data-setting]')
+    ].filter((link) => link.dataset.setting === setting);
+    for (const way of [...links.reverse(), this.gear().nativeElement]) {
+      if (this.document.activeElement === this.document.body) {
+        // Does nothing on a hidden one, such as a folded chip.
+        way.focus();
+      }
+    }
+  }
+
+  protected async toggleInspector(): Promise<void> {
+    if (this.inspectorOff) {
+      await this.router.navigate(['/settings/event-inspector'], {
+        fragment: 'start.inspector',
+        queryParamsHandling: 'preserve'
+      });
+    } else if (this.inspector.isOpen()) {
+      this.inspector.close();
+    } else {
+      this.inspector.open();
     }
   }
 

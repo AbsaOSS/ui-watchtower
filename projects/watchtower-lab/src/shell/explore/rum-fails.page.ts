@@ -12,6 +12,7 @@ import {
 } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonComponent } from 'cps-ui-kit';
 import { LabRumCredentialsProvider } from '../../lab/lab-rum-credentials.provider';
+import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
 import { LabTopicComponent } from '../../lab/lab-topic.component';
 import { LabBrokerMode, LabWire } from '../../lab/lab-wire.service';
 
@@ -54,7 +55,7 @@ class AppRumCredentialsProvider implements UwtRumCredentialsProvider {
 /** Explore: the mock broker's failures, and the app carrying on. */
 @Component({
   selector: 'lab-rum-fails-page',
-  imports: [CpsButtonComponent, LabTopicComponent],
+  imports: [CpsButtonComponent, LabSettingLinkComponent, LabTopicComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <lab-topic
@@ -65,6 +66,7 @@ class AppRumCredentialsProvider implements UwtRumCredentialsProvider {
         label: 'Settings › RUM broker'
       }"
       [match]="match"
+      [features]="['scenarios', 'BI events']"
       [code]="code">
       <div class="lab-card">
         <h2>How RUM answers</h2>
@@ -80,7 +82,10 @@ class AppRumCredentialsProvider implements UwtRumCredentialsProvider {
               (clicked)="answerWith(answer.mode)" />
           }
         </div>
-        <p>{{ what() }}</p>
+        <p>
+          {{ what() }}
+          <lab-setting-link setting="rum.mode" label="More answers" />
+        </p>
       </div>
       <div class="lab-card">
         <h2>Use the app</h2>

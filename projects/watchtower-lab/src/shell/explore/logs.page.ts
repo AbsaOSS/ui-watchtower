@@ -4,6 +4,7 @@ import {
   UwtTelemetryObservedEvent
 } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonComponent } from 'cps-ui-kit';
+import { LabLoggerLevelComponent } from '../../lab/lab-logger-level.component';
 import { LAB_OPTIONS, labWithSetting } from '../../lab/lab-options';
 import { LabTopicComponent } from '../../lab/lab-topic.component';
 import { LabTrySettingComponent } from '../../lab/lab-try-setting.component';
@@ -19,7 +20,12 @@ logger.error('Saving the order failed', { error });
 /** Explore: logging, and errors mirrored to RUM. */
 @Component({
   selector: 'lab-logs-page',
-  imports: [CpsButtonComponent, LabTopicComponent, LabTrySettingComponent],
+  imports: [
+    CpsButtonComponent,
+    LabLoggerLevelComponent,
+    LabTopicComponent,
+    LabTrySettingComponent
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <lab-topic
@@ -27,6 +33,7 @@ logger.error('Saving the order failed', { error });
       lead="A log line records what the app noticed. It goes to the app's log backend; an error can go to RUM too, where it sits beside the session it happened in."
       [workbench]="{ path: 'logging', label: 'Logging' }"
       [match]="match"
+      [features]="['logging']"
       [code]="code">
       <div class="lab-card">
         <h2>A checkout's logs</h2>
@@ -45,10 +52,12 @@ logger.error('Saving the order failed', { error });
           In order, the levels are <code>log</code> (for information),
           <code>warn</code> and <code>error</code>.
         </p>
+        <lab-logger-level logger="checkout" />
       </div>
       <lab-try-setting
         label="Send errors to RUM too"
         hint="Off, an error goes to the log backend only."
+        setting="logging.mirrorErrorsToRum"
         [on]="mirrorOn"
         [options]="withMirror" />
     </lab-topic>

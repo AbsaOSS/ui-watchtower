@@ -7,8 +7,10 @@ import {
 } from '@angular/core';
 import { UwtTelemetryObservedEvent } from '@absaoss-cps/ngx-ui-watchtower';
 import { LabActivity } from './lab-activity.service';
-import { LAB_OPTIONS } from './lab-options';
+import { LabOffComponent } from './lab-off.component';
+import { LAB_OPTIONS, LabFeature, labOff } from './lab-options';
 import { LabRumCredentialsProvider } from './lab-rum-credentials.provider';
+import { LabSettingLinkComponent } from './lab-setting-link.component';
 import { LAB_USER_NAMES } from './lab-users';
 import { labArrivals, LabWire } from './lab-wire.service';
 
@@ -148,13 +150,23 @@ function card(
  */
 @Component({
   selector: 'lab-sent',
+  imports: [LabOffComponent, LabSettingLinkComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'lab-sent' },
   template: `
     <h2>What was sent</h2>
     <p>Newest first. Open one to see the raw JSON.</p>
+    <lab-off [of]="features()" />
+    @if (stopped(); as why) {
+      <p>
+        {{ why.text }}
+        <lab-setting-link [setting]="why.setting" />
+      </p>
+    }
     @if (cards().length === 0) {
-      <p class="lab-sent__empty">{{ empty() }}</p>
+      @if (!allOff()) {
+        <p class="lab-sent__empty">{{ empty() }}</p>
+      }
     } @else {
       <ol class="lab-sent__list">
         @for (card of cards(); track card.sequence) {
@@ -197,13 +209,47 @@ export class LabSentComponent {
   readonly match =
     input.required<(event: UwtTelemetryObservedEvent) => boolean>();
 
+  /** The features that send them, to say when one is off. */
+  readonly features = input.required<LabFeature[]>();
+
   /** Shown while none has been sent. */
   readonly empty = input('Nothing yet: try one of the buttons.');
 
   private readonly activity = inject(LabActivity);
   private readonly wire = inject(LabWire);
-  private readonly destination = inject(LAB_OPTIONS).destination;
+  private readonly options = inject(LAB_OPTIONS);
+  private readonly destination = this.options.destination;
   private readonly startup = inject(LabRumCredentialsProvider).startup;
+
+  /** Nothing these examples do sends anything in this run. */
+  protected readonly allOff = computed(
+    () =>
+      !this.options.telemetry ||
+      labOff(this.options, this.features()).length === this.features().length
+  );
+
+  /**
+   * Why nothing handed over goes further in this run, and the setting for it.
+   * Logs don't go this way: they have a backend of their own.
+   */
+  protected readonly stopped = computed(() => {
+    if (this.features().every((feature) => feature === 'logging')) {
+      return null;
+    }
+    if (this.destination === 'noop') {
+      return {
+        text: 'The destination is noop, which sends nothing.',
+        setting: 'start.destination'
+      };
+    }
+    // How the mock broker answered this page load.
+    const mode = this.startup()?.mode;
+    return mode === 'null' || mode === 'invalid'
+      ? { text: 'RUM is off for this page load.', setting: 'rum.mode' }
+      : mode === 'fail'
+        ? { text: "RUM hasn't started: its broker fails.", setting: 'rum.mode' }
+        : null;
+  });
 
   private readonly arrived = computed(() =>
     labArrivals(this.wire.rum(), this.wire.custom(), this.wire.logs())

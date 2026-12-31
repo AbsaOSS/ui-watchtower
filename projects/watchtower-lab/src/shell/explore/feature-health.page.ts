@@ -37,6 +37,7 @@ http.get('/api/search').pipe(
       lead="A scenario, in the library, times one task a user does, like checking out: its steps, how long it takes, and how it ends."
       [workbench]="{ path: 'scenarios', label: 'Scenarios' }"
       [match]="match"
+      [features]="['scenarios']"
       [code]="code">
       <div class="lab-card">
         <h2>A checkout</h2>

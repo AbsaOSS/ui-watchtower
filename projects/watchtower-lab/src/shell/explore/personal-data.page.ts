@@ -14,6 +14,7 @@ import {
 } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonComponent, CpsTextareaComponent } from 'cps-ui-kit';
 import { LAB_OPTIONS, labWithSetting } from '../../lab/lab-options';
+import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
 import { LabTopicComponent } from '../../lab/lab-topic.component';
 import { LabTrySettingComponent } from '../../lab/lab-try-setting.component';
 
@@ -36,12 +37,37 @@ const CODE = `provideUwtTelemetry(
   })
 );`;
 
+/** The profile's values known by how they look, in plain words. */
+const LOOKS = [
+  { shape: 'email', name: 'emails' },
+  { shape: 'creditCard', name: 'card numbers' },
+  { shape: 'phone', name: 'phone numbers' }
+] as const;
+
+/** What the library removes, with the shapes it looks for in this run. */
+function leadFor(scanned: readonly string[]): string {
+  const names = (looks: readonly { name: string }[]) =>
+    new Intl.ListFormat('en-GB').format(looks.map(({ name }) => name));
+  const found = LOOKS.filter(({ shape }) => scanned.includes(shape));
+  const left = LOOKS.filter(({ shape }) => !scanned.includes(shape));
+  const byLook =
+    left.length === 0 ? 'emails and card or phone numbers' : names(found);
+  return (
+    'The library removes personal data before anything leaves the browser: passwords and tokens by their key' +
+    (byLook ? `, ${byLook} by how they look.` : '.') +
+    (left.length > 0
+      ? ` In this run it leaves ${names(left)} as they are.`
+      : '')
+  );
+}
+
 /** Explore: redaction, shown on a form's values. */
 @Component({
   selector: 'lab-personal-data-page',
   imports: [
     CpsButtonComponent,
     CpsTextareaComponent,
+    LabSettingLinkComponent,
     LabTopicComponent,
     LabTrySettingComponent
   ],
@@ -49,9 +75,10 @@ const CODE = `provideUwtTelemetry(
   template: `
     <lab-topic
       title="Personal data"
-      lead="The library removes personal data before anything leaves the browser: passwords and tokens by their key, emails and card or phone numbers by how they look."
+      [lead]="lead"
       [workbench]="{ path: 'privacy', label: 'Privacy' }"
       [match]="match"
+      [features]="['BI events', 'logging']"
       [code]="code">
       <div class="lab-card">
         <h2>A saved profile</h2>
@@ -71,6 +98,9 @@ const CODE = `provideUwtTelemetry(
           line that mentions the email. A name looks like any other text, so the
           library can't spot it: leave it out, or list its key, as the code
           below does.
+          <lab-setting-link
+            setting="redaction.extraKeyPatterns"
+            label="Add a key" />
         </p>
       </div>
       <div class="lab-card">
@@ -91,6 +121,7 @@ const CODE = `provideUwtTelemetry(
       <lab-try-setting
         label="Look for personal data in values"
         hint="Off, emails and card or phone numbers are sent as they are. Keys such as password are still removed."
+        setting="redaction.scanValuePatterns"
         [on]="scanOn"
         [options]="withScan" />
     </lab-topic>
@@ -109,9 +140,11 @@ export class PersonalDataPage {
         : false;
   };
 
+  private readonly redaction = inject(UWT_REDACT_CONFIG);
+  protected readonly lead = leadFor(this.redaction.scanValuePatterns);
+
   private readonly options = inject(LAB_OPTIONS);
-  protected readonly scanOn =
-    this.options.config.redaction?.scanValuePatterns?.length !== 0;
+  protected readonly scanOn = this.redaction.scanValuePatterns.length > 0;
 
   protected readonly withScan = (on: boolean) =>
     labWithSetting(
@@ -121,7 +154,6 @@ export class PersonalDataPage {
       on ? undefined : []
     );
 
-  private readonly redaction = inject(UWT_REDACT_CONFIG);
   protected readonly text = signal(
     `Call ${PROFILE.phone} or mail ${PROFILE.email}`
   );

@@ -17,15 +17,13 @@ import {
 } from 'cps-ui-kit';
 import { LabLoggerLevelsComponent } from '../../lab/lab-logger-levels.component';
 import { LabSettingStateComponent } from '../../lab/lab-setting-state.component';
-import {
-  LabSettingsDraft,
-  labSettingId
-} from '../../lab/lab-settings-draft.service';
+import { LabSettingsDraft } from '../../lab/lab-settings-draft.service';
 import {
   LAB_SETTINGS_APPLIES,
   LabField,
   labFieldLabel,
   labInOverlay,
+  labSettingId,
   LabSettingsSection
 } from '../../lab/lab-settings-fields';
 import {

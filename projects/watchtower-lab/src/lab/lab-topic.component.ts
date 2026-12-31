@@ -6,6 +6,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { UwtTelemetryObservedEvent } from '@absaoss-cps/ngx-ui-watchtower';
+import { LabFeature } from './lab-options';
 import { LabSentComponent } from './lab-sent.component';
 
 /** The library's documentation, for "Do this in your app". */
@@ -45,7 +46,7 @@ interface WorkbenchPage {
       <div class="lab-topic__try">
         <ng-content />
       </div>
-      <lab-sent [match]="match()" />
+      <lab-sent [match]="match()" [features]="features()" />
       <div class="lab-card lab-topic__code">
         <h2>Do this in your app</h2>
         <pre class="lab-readout" tabindex="0"><code>{{ code() }}</code></pre>
@@ -67,6 +68,9 @@ export class LabTopicComponent {
   /** Which events "What was sent" shows. */
   readonly match =
     input.required<(event: UwtTelemetryObservedEvent) => boolean>();
+
+  /** The features its examples use, to say when one is off. */
+  readonly features = input.required<LabFeature[]>();
 
   /** The code an app writes for the same. */
   readonly code = input.required<string>();

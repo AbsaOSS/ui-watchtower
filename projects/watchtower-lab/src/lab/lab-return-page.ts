@@ -4,6 +4,11 @@ import { DOCUMENT, inject, Injectable, signal } from '@angular/core';
 export interface LabPageLink {
   path: string;
   label: string;
+  /**
+   * The setting its link opened Settings at, by its id: closing Settings gives
+   * that link the focus back.
+   */
+  setting?: string;
 }
 
 const KEY = 'watchtower-lab.return-page';

@@ -10,11 +10,13 @@ import {
 } from '@absaoss-cps/ngx-ui-watchtower';
 import { UwtRumTelemetrySink } from '@absaoss-cps/ngx-ui-watchtower/rum';
 import { CpsButtonComponent } from 'cps-ui-kit';
+import { LAB_OPTIONS } from '../../lab/lab-options';
 import { LabResultsComponent } from '../../lab/lab-results.component';
+import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
 
 @Component({
   selector: 'lab-lifecycle-page',
-  imports: [CpsButtonComponent, LabResultsComponent],
+  imports: [CpsButtonComponent, LabResultsComponent, LabSettingLinkComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="lab-page lab-page--results">
@@ -51,6 +53,10 @@ import { LabResultsComponent } from '../../lab/lab-results.component';
           <p>
             The RUM sink's recordPageView, for a view the router doesn't see:
             /lab/virtual-page. Only with the RUM destination.
+            @if (!rum) {
+              This run's is {{ options.destination }}.
+              <lab-setting-link setting="start.destination" />
+            }
           </p>
           <div class="lab-actions">
             <cps-button
@@ -64,7 +70,13 @@ import { LabResultsComponent } from '../../lab/lab-results.component';
           <p>
             Switch to another tab, then come back: the sink flushes when the
             page is hidden, so whatever was waiting shows up On the wire
-            straight away.
+            straight away. The lab's logs
+            {{
+              options.config.lab?.logBatching
+                ? 'wait too, up to 10 seconds'
+                : 'never wait: each is sent at once'
+            }}.
+            <lab-setting-link setting="lab.logBatching" />
           </p>
         </div>
       </div>
@@ -83,6 +95,7 @@ export class LifecyclePage {
   private readonly sink = inject(UwtTelemetrySink);
   private readonly scenarios = inject(UwtScenarioTelemetryService);
 
+  protected readonly options = inject(LAB_OPTIONS);
   protected readonly readout = signal('');
   protected readonly rum =
     this.sink instanceof UwtRumTelemetrySink ? this.sink : undefined;

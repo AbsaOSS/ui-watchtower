@@ -22,6 +22,10 @@ const PAGES = [
   'explore/personal-data',
   'explore/when-rum-fails',
   'explore/apps-inside-apps',
+  // With something off, and links to turn it on.
+  'inspector?inspector=off',
+  'scenarios?scenarios.enabled=false&bi.enabled=false&logging.enabled=false',
+  'explore/feature-usage?bi.enabled=false&destination=noop',
   'settings',
   ...[
     'app-identity',

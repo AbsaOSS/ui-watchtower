@@ -5,28 +5,40 @@ import {
   signal
 } from '@angular/core';
 import {
+  UWT_LOG_CONFIG,
   UwtLoggerService,
   UwtScenarioTelemetryService
 } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonComponent, CpsTextareaComponent } from 'cps-ui-kit';
+import { LabLoggerLevelComponent } from '../../lab/lab-logger-level.component';
+import { LAB_OPTIONS, labOff } from '../../lab/lab-options';
 import { LabResultsComponent } from '../../lab/lab-results.component';
+import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
 import { parseJsonObject } from '../../lab/lab-json';
 
 @Component({
   selector: 'lab-logging-page',
-  imports: [CpsButtonComponent, CpsTextareaComponent, LabResultsComponent],
+  imports: [
+    CpsButtonComponent,
+    CpsTextareaComponent,
+    LabLoggerLevelComponent,
+    LabResultsComponent,
+    LabSettingLinkComponent
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="lab-page lab-page--results">
       <h1>Logging</h1>
       <p>
-        Records go to the lab's mock log backend. Errors are also mirrored to
-        RUM (mirrorErrorsToRum). The <code>noisy</code> logger only writes
-        warnings and up.
+        Records go to the lab's mock log backend. Errors
+        {{ config.mirrorErrorsToRum ? 'are also' : "aren't" }} mirrored to RUM
+        (mirrorErrorsToRum).
+        <lab-setting-link setting="logging.mirrorErrorsToRum" />
       </p>
       <div class="lab-page__cards">
         <div class="lab-card">
           <h2>The <code>lab</code> logger</h2>
+          <lab-logger-level logger="lab" />
           <div class="lab-actions">
             <cps-button label="log" (clicked)="lab.log('A lab log line')" />
             <cps-button
@@ -40,14 +52,15 @@ import { parseJsonObject } from '../../lab/lab-json';
           </div>
         </div>
         <div class="lab-card">
-          <h2>The <code>noisy</code> logger (warn and up)</h2>
+          <h2>The <code>noisy</code> logger</h2>
+          <lab-logger-level logger="noisy" />
           <div class="lab-actions">
             <cps-button
-              label="log (dropped)"
+              [label]="'log (' + noisyLog + ')'"
               type="outlined"
               (clicked)="noisy.log('Not written')" />
             <cps-button
-              label="warn (written)"
+              [label]="'warn (' + noisyWarn + ')'"
               (clicked)="noisy.warn('A noisy warning')" />
           </div>
         </div>
@@ -80,7 +93,7 @@ import { parseJsonObject } from '../../lab/lab-json';
           </div>
         </div>
       </div>
-      <lab-results>
+      <lab-results console="debug.debugLogger">
         <pre
           class="lab-readout"
           tabindex="0"
@@ -95,6 +108,21 @@ export class LoggingPage {
   protected readonly readout = signal('');
   protected readonly filter = signal('{ "logger": "lab", "limit": 20 }');
   protected readonly filterError = signal('');
+
+  protected readonly config = inject(UWT_LOG_CONFIG);
+  /** The least severe level the noisy logger writes; none with logging off. */
+  private readonly noisyLevel =
+    labOff(inject(LAB_OPTIONS), ['logging']).length > 0
+      ? undefined
+      : (this.config.levels?.noisy ?? this.config.minLevel);
+
+  protected readonly noisyLog =
+    this.noisyLevel === 'log' ? 'written' : 'dropped';
+
+  protected readonly noisyWarn =
+    this.noisyLevel === 'log' || this.noisyLevel === 'warn'
+      ? 'written'
+      : 'dropped';
 
   private readonly logger = inject(UwtLoggerService);
   protected readonly lab = this.logger.getLogger('lab');

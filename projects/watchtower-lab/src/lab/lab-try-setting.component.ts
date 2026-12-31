@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { CpsButtonComponent, CpsSwitchComponent } from 'cps-ui-kit';
 import { LabOptions, labSearch } from './lab-options';
+import { LabSettingLinkComponent } from './lab-setting-link.component';
 
 /**
  * One library setting, switched on or off in Explore. Like Settings, it
@@ -16,7 +17,7 @@ import { LabOptions, labSearch } from './lab-options';
  */
 @Component({
   selector: 'lab-try-setting',
-  imports: [CpsButtonComponent, CpsSwitchComponent],
+  imports: [CpsButtonComponent, CpsSwitchComponent, LabSettingLinkComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="lab-card">
@@ -25,7 +26,10 @@ import { LabOptions, labSearch } from './lab-options';
         [label]="label()"
         [value]="draft()"
         (valueChanged)="draft.set($event)" />
-      <p>{{ hint() }}</p>
+      <p>
+        {{ hint() }}
+        <lab-setting-link [setting]="setting()" label="See it in Settings" />
+      </p>
       @if (draft() !== on()) {
         <div class="lab-actions">
           <cps-button label="Apply and reload" (clicked)="apply()" />
@@ -38,6 +42,8 @@ import { LabOptions, labSearch } from './lab-options';
 export class LabTrySettingComponent {
   readonly label = input.required<string>();
   readonly hint = input.required<string>();
+  /** The setting, by its id: `bi.dedupWindowMs`. */
+  readonly setting = input.required<string>();
   /** Whether the setting is on in this run. */
   readonly on = input.required<boolean>();
   /** The lab's options with the setting switched to `on`. */

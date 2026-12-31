@@ -674,3 +674,17 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
 export function labSettingsSection(path: string): LabSettingsSection {
   return LAB_SETTINGS_SECTIONS.find((section) => section.path === path)!;
 }
+
+/** Where a field is kept: `logging.minLevel`, `start.destination`, `broker.allowCookies`. */
+export function labSettingId(field: LabField): string {
+  return `${field.section}.${field.key}`;
+}
+
+/** Each field, by where it is kept, with the section it is in. */
+export const LAB_SETTINGS_BY_ID = new Map(
+  LAB_SETTINGS_SECTIONS.flatMap((section) =>
+    section.fields.map(
+      (field) => [labSettingId(field), { field, section }] as const
+    )
+  )
+);

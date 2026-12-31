@@ -139,7 +139,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
           </div>
         </div>
       </div>
-      <lab-results>
+      <lab-results console="debug.debugScenario">
         @if (live.phase() === 'running') {
           <h3>The record so far, from toRecord()</h3>
           <pre

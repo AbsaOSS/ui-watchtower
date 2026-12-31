@@ -36,6 +36,7 @@ import { LAB_SETTINGS_APPLIES } from '../../lab/lab-settings-fields';
               <li>
                 <a
                   [routerLink]="['/settings', change.section.path]"
+                  [fragment]="change.id"
                   queryParamsHandling="preserve"
                   >{{ change.section.label }} › {{ change.label }}</a
                 >
@@ -72,6 +73,7 @@ import { LAB_SETTINGS_APPLIES } from '../../lab/lab-settings-fields';
                 <li>
                   <a
                     [routerLink]="['/settings', setting.section.path]"
+                    [fragment]="setting.id"
                     queryParamsHandling="preserve"
                     >{{ setting.section.label }} › {{ setting.label }}</a
                   >

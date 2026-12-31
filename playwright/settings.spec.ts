@@ -754,7 +754,9 @@ test("the header's chips lead to their settings", async ({ page }) => {
   const header = page.locator('.lab-header');
   const title = page.getByRole('main').locator('h1').first();
   await header.getByRole('link', { name: 'destination: rum' }).click();
-  await expect(page).toHaveURL(/\/settings\/delivery\?bi\.dedupWindowMs=0$/);
+  await expect(page).toHaveURL(
+    /\/settings\/delivery\?bi\.dedupWindowMs=0#start\.destination$/
+  );
   await expect(title).toHaveText('Delivery');
   await header.getByRole('link', { name: 'broker: ok' }).click();
   await expect(title).toHaveText('RUM broker');

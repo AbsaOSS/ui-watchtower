@@ -7,6 +7,7 @@ import {
 import { UwtScenarioTelemetryService } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonComponent } from 'cps-ui-kit';
 import { labSendToFragment } from './lab-channel';
+import { LabOffComponent } from './lab-off.component';
 import { labOff, LAB_OPTIONS } from './lab-options';
 
 /** How long the shell's scenario goes on after it is handed over, in ms. */
@@ -18,7 +19,7 @@ const PARENT_MS = 500;
  */
 @Component({
   selector: 'lab-across-apps',
-  imports: [CpsButtonComponent],
+  imports: [CpsButtonComponent, LabOffComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="lab-card">
@@ -34,16 +35,14 @@ const PARENT_MS = 500;
           [disabled]="off"
           (clicked)="run()" />
       </div>
-      <p role="status">
-        {{ off ? 'Scenarios are off in this run.' : said() }}
-      </p>
+      <lab-off [of]="['scenarios']" />
+      <p role="status">{{ said() }}</p>
     </div>
   `
 })
 export class LabAcrossAppsComponent {
-  protected readonly off = labOff(inject(LAB_OPTIONS)).some(
-    (name) => name === 'telemetry' || name === 'scenarios'
-  );
+  protected readonly off =
+    labOff(inject(LAB_OPTIONS), ['scenarios']).length > 0;
 
   protected readonly said = signal('');
 

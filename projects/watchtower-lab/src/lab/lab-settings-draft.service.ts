@@ -31,9 +31,11 @@ import {
 } from './lab-options';
 import {
   LAB_DEBUG_FLAGS,
+  LAB_SETTINGS_BY_ID,
   LAB_SETTINGS_SECTIONS,
   LabDebugFlag,
   LabField,
+  labSettingId,
   labSettingsSection,
   LabSettingsSection
 } from './lab-settings-fields';
@@ -78,11 +80,6 @@ export interface LabSettingsProblem {
   message: string;
 }
 
-/** Where a field is kept: `logging.minLevel`, `start.destination`, `broker.allowCookies`. */
-export function labSettingId(field: LabField): string {
-  return `${field.section}.${field.key}`;
-}
-
 /** The library's default telemetries, where an edited list starts. */
 const DEFAULT_TELEMETRIES: LabTelemetry[] = ['errors', 'performance', 'http'];
 
@@ -90,15 +87,6 @@ const JSON_SECTION = labSettingsSection('json');
 const BROKER_SECTION = labSettingsSection('rum-broker');
 const MONITOR_SECTION = labSettingsSection('app-monitor');
 const DEBUG_SECTION = labSettingsSection('debug-flags');
-
-/** Each field, by where it is kept, with the section it is in. */
-const FIELDS = new Map(
-  LAB_SETTINGS_SECTIONS.flatMap((section) =>
-    section.fields.map(
-      (field) => [labSettingId(field), { field, section }] as const
-    )
-  )
-);
 
 /** How the lab starts with no options in the address. */
 const START_DEFAULTS = startOf(labOptions(''));
@@ -541,7 +529,7 @@ export class LabSettingsDraft {
     }
     const applied = this.wire.brokerConfig();
     for (const key of keysOf(applied, draft)) {
-      const field = FIELDS.get(`broker.${key}`)?.field;
+      const field = LAB_SETTINGS_BY_ID.get(`broker.${key}`)?.field;
       const was = applied[key] ?? field?.default;
       if (
         same(applied[key], draft[key]) ||
@@ -574,7 +562,7 @@ export class LabSettingsDraft {
       );
     }
     for (const [key, value] of Object.entries(this.wire.brokerConfig())) {
-      const field = FIELDS.get(`broker.${key}`)?.field;
+      const field = LAB_SETTINGS_BY_ID.get(`broker.${key}`)?.field;
       if (!field || !same(value, field.default)) {
         entries.push(
           brokerEntry(key, field?.default, value, () =>
@@ -605,7 +593,7 @@ export class LabSettingsDraft {
     to: unknown,
     revert: () => void
   ): LabSettingsEntry {
-    const { field, section } = FIELDS.get(`start.${key}`)!;
+    const { field, section } = LAB_SETTINGS_BY_ID.get(`start.${key}`)!;
     return {
       id: labSettingId(field),
       section,
@@ -623,7 +611,7 @@ export class LabSettingsDraft {
     to: unknown,
     revert: () => void
   ): LabSettingsEntry {
-    const found = FIELDS.get(`${name}.${key}`);
+    const found = LAB_SETTINGS_BY_ID.get(`${name}.${key}`);
     return {
       id: `${name}.${key}`,
       section: found?.section ?? JSON_SECTION,
@@ -762,7 +750,7 @@ function brokerEntry(
   to: unknown,
   revert: () => void
 ): LabSettingsEntry {
-  const field = FIELDS.get(`broker.${key}`)?.field;
+  const field = LAB_SETTINGS_BY_ID.get(`broker.${key}`)?.field;
   return {
     id: `broker.${key}`,
     section: MONITOR_SECTION,

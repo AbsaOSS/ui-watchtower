@@ -55,7 +55,7 @@ export class LabRunBannerComponent {
     );
     const found = [
       options.destination !== 'rum' && `destination: ${options.destination}`,
-      ...off.map((name) => `${name} off`),
+      ...off.map(({ name }) => `${name} off`),
       options.channel === 'shared' && 'a shared channel',
       options.inspector === 'off' && 'Event Inspector off',
       options.inspector === 'noshortcut' &&

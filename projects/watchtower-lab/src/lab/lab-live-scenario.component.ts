@@ -13,6 +13,7 @@ import {
   untracked
 } from '@angular/core';
 import {
+  UWT_SCENARIO_TELEMETRY_CONFIG,
   UwtScenarioTelemetryService,
   UwtTelemetryMetadata
 } from '@absaoss-cps/ngx-ui-watchtower';
@@ -42,6 +43,7 @@ import {
   labSearch,
   labWithSetting
 } from './lab-options';
+import { LabSettingLinkComponent } from './lab-setting-link.component';
 
 /** What each kind of step does, and the name it suggests. */
 const WORK: { value: LabStepWork; label: string; name: string }[] = [
@@ -87,7 +89,8 @@ const given = (key: string, text: string) =>
     CpsInputComponent,
     CpsSelectComponent,
     CpsSwitchComponent,
-    LabLiveTimelineComponent
+    LabLiveTimelineComponent,
+    LabSettingLinkComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -125,8 +128,13 @@ const given = (key: string, text: string) =>
             </div>
             @if (off) {
               <p>
-                {{ off === 'telemetry' ? 'Telemetry is' : 'Scenarios are' }} off
-                in this run, so there would be nothing to show.
+                {{
+                  off.name === 'telemetry' ? 'Telemetry is' : 'Scenarios are'
+                }}
+                off in this run, so there would be nothing to show.
+                <lab-setting-link
+                  [setting]="off.setting"
+                  [label]="'Turn on ' + off.name" />
               </p>
             } @else if (problem()) {
               <p class="lab-live__problem" role="alert">{{ problem() }}</p>
@@ -309,8 +317,10 @@ const given = (key: string, text: string) =>
         }
         @if (live.record()?.exceededStepsLimit) {
           <p class="lab-live__part">
-            Past the maxSteps setting, steps are counted but not kept: they
-            aren't shown below.
+            This run keeps {{ maxSteps }}
+            {{ maxSteps === 1 ? 'step' : 'steps' }} of a scenario (maxSteps):
+            later ones are counted, but aren't kept or shown below.
+            <lab-setting-link setting="scenarios.maxSteps" />
           </p>
         }
         <lab-live-timeline>
@@ -414,9 +424,8 @@ export class LabLiveScenarioComponent {
   private readonly injector = inject(Injector);
 
   /** Off, a scenario records nothing and never ends. */
-  protected readonly off = labOff(this.options).find(
-    (name) => name === 'telemetry' || name === 'scenarios'
-  );
+  protected readonly off = labOff(this.options, ['scenarios']).at(0);
+  protected readonly maxSteps = inject(UWT_SCENARIO_TELEMETRY_CONFIG).maxSteps;
 
   // The start form.
   protected readonly name = signal('checkout');

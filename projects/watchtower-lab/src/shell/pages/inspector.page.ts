@@ -17,6 +17,7 @@ import {
   CpsSwitchComponent
 } from 'cps-ui-kit';
 import { LabLayout } from '../../lab/lab-layout.service';
+import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
 import { labDescribeShortcut } from '../../lab/lab-shortcuts.component';
 import { LAB_OPTIONS } from '../shell.config';
 
@@ -30,7 +31,12 @@ const DOCKS: { value: UwtInspectorDock; label: string }[] = [
 
 @Component({
   selector: 'lab-inspector-page',
-  imports: [CpsButtonComponent, CpsButtonToggleComponent, CpsSwitchComponent],
+  imports: [
+    CpsButtonComponent,
+    CpsButtonToggleComponent,
+    CpsSwitchComponent,
+    LabSettingLinkComponent
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="lab-page">
@@ -38,14 +44,23 @@ const DOCKS: { value: UwtInspectorDock; label: string }[] = [
       <p>
         Shows, live, what this app hands to its telemetry destinations, with
         events to try it on below.
-        {{
-          options.inspector === 'off'
-            ? 'Turned off in Settings (Event Inspector: off).'
-            : shortcuts
-              ? 'Shortcut: ' + shortcuts + '.'
-              : 'No keyboard shortcut (Event Inspector, in Settings): open it from here.'
-        }}
       </p>
+      @if (off) {
+        <p>
+          It is turned off in this run, so it can't be opened.
+          <lab-setting-link setting="start.inspector" label="Turn on" />
+        </p>
+      } @else if (shortcuts) {
+        <p>
+          Shortcut: {{ shortcuts }}.
+          <lab-setting-link setting="inspector.shortcuts" />
+        </p>
+      } @else {
+        <p>
+          No keyboard shortcut: open it from here, or from the header.
+          <lab-setting-link setting="inspector.shortcuts" label="Add one" />
+        </p>
+      }
 
       <div class="lab-card">
         <h2>Where it opens</h2>
@@ -57,6 +72,7 @@ const DOCKS: { value: UwtInspectorDock; label: string }[] = [
             [options]="docks"
             [radioNavigation]="false"
             [equalWidths]="false"
+            [disabled]="off"
             [value]="inspector.dock()"
             (valueChanged)="inspector.setDock($event)" />
           <cps-button
@@ -81,6 +97,11 @@ const DOCKS: { value: UwtInspectorDock; label: string }[] = [
             type="outlined"
             (clicked)="burst()" />
         </div>
+        <p>
+          Open, the inspector keeps the latest
+          {{ config.maxEventsPerSection }} events of each kind.
+          <lab-setting-link setting="inspector.maxEventsPerSection" />
+        </p>
       </div>
 
       <div class="lab-card">
@@ -97,6 +118,11 @@ const DOCKS: { value: UwtInspectorDock; label: string }[] = [
             type="outlined"
             (clicked)="unknown()" />
         </div>
+        <p>
+          The inspector shows only the start of a payload longer than
+          {{ config.maxPayloadCharsInView.toLocaleString('en-US') }} characters.
+          <lab-setting-link setting="inspector.maxPayloadCharsInView" />
+        </p>
       </div>
     </section>
   `
@@ -104,11 +130,12 @@ const DOCKS: { value: UwtInspectorDock; label: string }[] = [
 export class InspectorPage {
   protected readonly inspector = inject(UwtEventInspectorService);
   protected readonly layout = inject(LabLayout);
-  protected readonly options = inject(LAB_OPTIONS);
+  protected readonly off = inject(LAB_OPTIONS).inspector === 'off';
+  protected readonly config = inject(UWT_EVENT_INSPECTOR_CONFIG);
   protected readonly docks = DOCKS;
   /** Those in effect, whichever setting they come from; empty for none. */
-  protected readonly shortcuts = inject(UWT_EVENT_INSPECTOR_CONFIG)
-    .shortcuts.map(labDescribeShortcut)
+  protected readonly shortcuts = this.config.shortcuts
+    .map(labDescribeShortcut)
     .join(' or ');
 
   private readonly bi = inject(UwtBITelemetryService);
