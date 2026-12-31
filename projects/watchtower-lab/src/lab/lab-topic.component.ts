@@ -1,4 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { UwtTelemetryObservedEvent } from '@absaoss-cps/ngx-ui-watchtower';
 import { LabSentComponent } from './lab-sent.component';
@@ -7,10 +12,16 @@ import { LabSentComponent } from './lab-sent.component';
 const DOCS =
   'https://github.com/AbsaOSS/ui-watchtower/blob/main/projects/ngx-ui-watchtower/README.md';
 
+/** A Workbench page, as a topic links to it. */
+interface WorkbenchPage {
+  path: string;
+  label: string;
+}
+
 /**
  * An Explore topic's page: what it is about, its examples (projected), what
- * they sent, and how an app does the same. Links to its Workbench page for
- * everything else.
+ * they sent, and how an app does the same. Links to its Workbench page,
+ * or pages, for everything else.
  */
 @Component({
   selector: 'lab-topic',
@@ -21,9 +32,15 @@ const DOCS =
       <h1>{{ title() }}</h1>
       <p>{{ lead() }}</p>
       <p class="lab-topic__deeper">
-        <a [routerLink]="'/' + workbench().path" queryParamsHandling="preserve"
-          >More in the Workbench: {{ workbench().label }}</a
-        >
+        More in the Workbench:
+        @for (page of workbenchPages(); track page.path) {
+          @if (!$first) {
+            ·
+          }
+          <a [routerLink]="'/' + page.path" queryParamsHandling="preserve">{{
+            page.label
+          }}</a>
+        }
       </p>
       <div class="lab-topic__try">
         <ng-content />
@@ -44,8 +61,9 @@ const DOCS =
 export class LabTopicComponent {
   readonly title = input.required<string>();
   readonly lead = input.required<string>();
-  /** The topic's page in the Workbench. */
-  readonly workbench = input.required<{ path: string; label: string }>();
+  /** The topic's page in the Workbench, or pages. */
+  readonly workbench = input.required<WorkbenchPage | WorkbenchPage[]>();
+  protected readonly workbenchPages = computed(() => [this.workbench()].flat());
   /** Which events "What was sent" shows. */
   readonly match =
     input.required<(event: UwtTelemetryObservedEvent) => boolean>();

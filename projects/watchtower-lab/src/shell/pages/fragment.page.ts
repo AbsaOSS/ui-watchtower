@@ -12,7 +12,7 @@ import { LabAcrossAppsComponent } from '../../lab/lab-across-apps.component';
         The embedded application in a plain iframe: its own page and its own
         JavaScript realm, with the 'broadcast' sink. It hands everything to this
         shell, which records it once. Its events show in the Event Inspector
-        marked ↪ Embedded application; signing in or out there applies here too.
+        marked ↪ Iframe app; signing in or out there applies here too.
       </p>
       <!-- In the browser only, once the shell runs: the frame reads this
         tab's channel from it as it starts. -->

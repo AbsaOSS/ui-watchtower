@@ -134,7 +134,8 @@ developers, product owners, analysts, testers and new contributors. Its
 groups. **Your features**, the library's three kinds of telemetry: **Health**
 (scenarios), **Usage** (BI events) and **Logs**. **Your app**, what is set up
 once for all of it: **Personal data** (redaction), **When RUM fails** (the mock
-broker's answers) and **Apps inside apps** (the embedded app, in an iframe).
+broker's answers) and **Apps inside apps** (the embedded app, in an iframe or as
+a Web Fragment).
 Each has a few examples in plain words, **What was sent**, as readable cards
 followed until the mock backend has them, with their raw JSON a click away, and
 the code an app writes for the same. Some also **Try a setting**: one switch,

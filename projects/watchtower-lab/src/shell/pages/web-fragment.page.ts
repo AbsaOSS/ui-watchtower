@@ -20,7 +20,7 @@ import { LabAcrossAppsComponent } from '../../lab/lab-across-apps.component';
         of its own. Its JavaScript still runs in a hidden iframe, for a clean
         context. The gateway in the lab's server routes its files. It forwards
         to this shell over this tab's channel, so its events show in the Event
-        Inspector marked ↪ Embedded application.
+        Inspector marked ↪ Web Fragment app.
       </p>
       <web-fragment class="lab-embed" fragment-id="lab-fragment"></web-fragment>
       <lab-across-apps />

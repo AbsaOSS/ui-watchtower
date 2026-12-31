@@ -1,23 +1,32 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  CUSTOM_ELEMENTS_SCHEMA,
+  signal
+} from '@angular/core';
 import { UwtTelemetryObservedEvent } from '@absaoss-cps/ngx-ui-watchtower';
+import { CpsButtonToggleComponent, CpsButtonToggleOption } from 'cps-ui-kit';
 import { LabTopicComponent } from '../../lab/lab-topic.component';
 
-const CODE = `// In the embedded app: hand everything to the page around it.
+const CODE = `// The same for an iframe and a Web Fragment.
+
+// In the embedded app: hand everything to the page around it.
 provideUwtTelemetrySink('broadcast', { channelName })
 
 // In the page around it (the shell), which sends to RUM:
 provideUwtTelemetryBroadcastHost(channelName)`;
 
-/** Explore: an embedded app reporting through the shell. */
+/** Explore: an embedded app reporting through the shell, however it is embedded. */
 @Component({
   selector: 'lab-embedded-page',
-  imports: [LabTopicComponent],
+  imports: [CpsButtonToggleComponent, LabTopicComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
     <lab-topic
       title="Apps inside apps"
-      lead="A page can be made of several apps: a shell, and apps it embeds. An embedded app hands its telemetry to the shell, which sends it once, so RUM sees one session and one user."
-      [workbench]="{ path: 'iframe', label: 'Iframe' }"
+      lead="A page can be made of several apps: a shell, and apps it embeds, in an iframe or as a Web Fragment. Either way, an embedded app hands its telemetry to the shell, which sends it once, so RUM sees one session and one user."
+      [workbench]="workbench"
       [match]="match"
       [code]="code">
       <div class="lab-card">
@@ -26,13 +35,30 @@ provideUwtTelemetryBroadcastHost(channelName)`;
           Use its buttons: its events show here marked as coming from it. It
           signs in and out for the whole page.
         </p>
-        <!-- In the browser only, once the shell runs: the frame reads this
-          tab's channel from it as it starts. -->
-        @defer {
-          <iframe
-            class="lab-embed lab-fragment"
-            src="/fragment-frame/"
-            title="Embedded application"></iframe>
+        <cps-button-toggle
+          ariaLabel="How it is embedded"
+          [options]="kinds"
+          [equalWidths]="false"
+          [value]="kind()"
+          (valueChanged)="kind.set($event)" />
+        @if (kind() === 'iframe') {
+          <p>A page of its own, in a frame.</p>
+          <!-- In the browser only, once the shell runs: the frame reads this
+            tab's channel from it as it starts. -->
+          @defer {
+            <iframe
+              class="lab-embed lab-fragment"
+              src="/fragment-frame/"
+              title="Embedded application"></iframe>
+          }
+        } @else {
+          <p>Drawn as part of this page, with its code kept apart.</p>
+          <!-- Without src it would load from this page's address, which the
+            gateway doesn't route to it. -->
+          <web-fragment
+            class="lab-embed"
+            fragment-id="lab-fragment"
+            src="/web-fragment"></web-fragment>
         }
       </div>
     </lab-topic>
@@ -40,6 +66,17 @@ provideUwtTelemetryBroadcastHost(channelName)`;
 })
 export class EmbeddedPage {
   protected readonly code = CODE;
+  protected readonly workbench = [
+    { path: 'iframe', label: 'Iframe' },
+    { path: 'web-fragment', label: 'Web Fragment' }
+  ];
+
+  protected readonly kinds: CpsButtonToggleOption[] = [
+    { value: 'iframe', label: 'Iframe' },
+    { value: 'web-fragment', label: 'Web Fragment' }
+  ];
+
+  protected readonly kind = signal<'iframe' | 'web-fragment'>('iframe');
   protected readonly match = (event: UwtTelemetryObservedEvent) =>
     event.origin.forwarded;
 }

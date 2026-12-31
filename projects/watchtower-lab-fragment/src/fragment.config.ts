@@ -33,6 +33,15 @@ function fromShell<K extends '__uwtTelemetryChannel' | '__labShared'>(
 export const shared: Partial<LabShared> = fromShell('__labShared') ?? {};
 
 /**
+ * Its name, by how the shell embeds it, so that its events are told apart:
+ * only the plain iframe loads this page by its own address. Short, with what
+ * differs first, for the Event Inspector's narrow column.
+ */
+const application = location.pathname.startsWith('/fragment-frame')
+  ? 'Iframe app'
+  : 'Web Fragment app';
+
+/**
  * The fragment: zoneless, and forwarding everything — events, log records,
  * identity — over the shell's channel, to the shell, which records it. It
  * must have the shell's event namespace, and turns off the features the shell
@@ -44,7 +53,7 @@ export const fragmentConfig: ApplicationConfig = {
     provideAnimations(),
     provideUwtTelemetry(
       {
-        application: 'Embedded application',
+        application,
         environment: 'lab',
         version: '1.0.0',
         eventNamespace: shared.eventNamespace

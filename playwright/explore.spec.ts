@@ -507,15 +507,32 @@ test("Explore's banner names the features that are off, and counts the other set
   );
 });
 
-test('Apps inside apps: the embedded app’s events are marked as its own', async ({
+test('Apps inside apps: in an iframe or as a Web Fragment, the embedded app’s events are marked as its own, and which it is', async ({
   page
 }) => {
   await openLab(page, 'explore/apps-inside-apps');
-  const fragment = page.frameLocator('iframe.lab-fragment');
+  const main = page.getByRole('main');
+  await expect(main.locator('.lab-topic__deeper').getByRole('link')).toHaveText(
+    ['Iframe', 'Web Fragment']
+  );
+
+  const card = main.locator('.lab-card', { hasText: 'An embedded app' });
+  await expect(card.getByRole('radio', { name: 'Iframe' })).toBeChecked();
+  const frame = page.frameLocator('iframe.lab-fragment');
+  await expect(frame.locator('h1')).toHaveText('Embedded application');
+  await press(frame, 'Track a BI event');
+  await expect(cards(page)).toContainText(['↪ from Iframe app'], {
+    timeout: 10_000
+  });
+
+  // The one it was in goes; what it sent stays.
+  await card.locator('label', { hasText: 'Web Fragment' }).click();
+  await expect(page.locator('iframe.lab-fragment')).toHaveCount(0);
+  const fragment = page.locator('web-fragment');
   await expect(fragment.locator('h1')).toHaveText('Embedded application');
   await press(fragment, 'Track a BI event');
-  await expect(cards(page).first()).toContainText(
-    '↪ from Embedded application',
+  await expect(cards(page)).toContainText(
+    ['↪ from Web Fragment app', '↪ from Iframe app'],
     { timeout: 10_000 }
   );
 });

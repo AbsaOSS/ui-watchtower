@@ -16,22 +16,26 @@ const CARLA = '5c8e2f14-1b7d-4a96-9e3c-8d2b7f4a6c10';
 const COMPOSITIONS: {
   name: string;
   path: string;
+  /** The name it reports under. */
+  application: string;
   fragment: (page: Page) => FrameLocator | Locator;
 }[] = [
   {
     name: 'in a plain iframe',
     path: 'iframe',
+    application: 'Iframe app',
     fragment: (page) => page.frameLocator('iframe.lab-fragment')
   },
   {
     name: 'as a Web Fragment',
     path: 'web-fragment',
+    application: 'Web Fragment app',
     // Its page is in the <web-fragment>'s shadow root, which locators pierce.
     fragment: (page) => page.locator('web-fragment')
   }
 ];
 
-for (const { name, path, fragment: locate } of COMPOSITIONS) {
+for (const { name, path, application, fragment: locate } of COMPOSITIONS) {
   test(`the fragment ${name} sends through the shell: once, under its own name, in the shell's session`, async ({
     page,
     backend
@@ -61,7 +65,7 @@ for (const { name, path, fragment: locate } of COMPOSITIONS) {
     );
     const clicked = named(events, 'fragment_button_clicked');
     expect(clicked).toHaveLength(1);
-    expect(clicked[0].details.application).toBe('Embedded application');
+    expect(clicked[0].details.application).toBe(application);
     expect(named(events, 'fragment-scenario')[0].details.status).toBe(
       'success'
     );
@@ -71,14 +75,14 @@ for (const { name, path, fragment: locate } of COMPOSITIONS) {
 
     await expect
       .poll(async () => (await backend.logs()).map((r) => r.application))
-      .toContain('Embedded application');
+      .toContain(application);
     await press(fragment, 'Query its logs');
     await expect(fragment.locator('.lab-readout')).toContainText(
       /[1-9]\d* record\(s\), answered by the shell/
     );
 
     await expect(page.locator('uwt-inspector')).toContainText(
-      '↪ Embedded application'
+      `↪ ${application}`
     );
 
     // Its errors are mirrored to RUM by the shell, named for the fragment.
@@ -87,7 +91,7 @@ for (const { name, path, fragment: locate } of COMPOSITIONS) {
       e.some(
         (event) =>
           event.type === 'com.amazon.rum.js_error_event' &&
-          JSON.stringify(event.details).includes('[Embedded application] Error')
+          JSON.stringify(event.details).includes(`[${application}] Error`)
       )
     );
 
@@ -177,7 +181,7 @@ for (const { name, path, fragment: locate } of COMPOSITIONS) {
     expect(children).toHaveLength(1);
     expect(children[0].details).toMatchObject({
       status: 'success',
-      application: 'Embedded application',
+      application,
       parentScenarioId: parent.details.scenarioId
     });
     expect(parent.details).toMatchObject({
