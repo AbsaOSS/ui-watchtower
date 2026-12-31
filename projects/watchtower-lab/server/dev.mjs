@@ -1,4 +1,4 @@
-// `npm run lab`: the Watchtower Lab in development. The fragment is rebuilt on
+// `npm run lab`: the UI Watchtower Lab in development. The fragment is rebuilt on
 // every change, and `ng serve` runs the shell with server/server.ts — the
 // mock backend, the fragment's gateway and server-side rendering — on
 // http://localhost:4280. The fragment's pages answer 503 until its first

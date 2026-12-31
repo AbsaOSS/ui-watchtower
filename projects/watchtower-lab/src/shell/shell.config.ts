@@ -231,7 +231,7 @@ export const SHELL_SETTINGS = { path: 'settings', label: 'Settings' };
 const routes: Routes = [
   ...[...EXPLORE_PAGES, ...SHELL_PAGES].map(({ path, label, load }) => ({
     path,
-    title: `${label} · Watchtower Lab`,
+    title: `${label} · UI Watchtower Lab`,
     loadComponent: load
   })),
   {

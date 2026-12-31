@@ -93,7 +93,7 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
           alt=""
           width="32"
           height="32" />
-        <strong class="lab-title">Watchtower Lab</strong>
+        <strong class="lab-title">UI Watchtower Lab</strong>
       </a>
       <!-- Inline when there's room; otherwise behind Run settings. Explore
         has none: a banner says when the run isn't the lab's default. -->

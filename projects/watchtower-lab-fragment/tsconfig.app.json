@@ -1,4 +1,4 @@
-/* The Watchtower Lab's fragment: a second app, built from the library's source. */
+/* The UI Watchtower Lab's fragment: a second app, built from the library's source. */
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {

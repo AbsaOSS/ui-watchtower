@@ -13,12 +13,12 @@ export const SETTINGS_ROUTES: Routes = [
     children: [
       {
         path: '',
-        title: 'Settings · Watchtower Lab',
+        title: 'Settings · UI Watchtower Lab',
         component: SettingsOverviewPage
       },
       ...LAB_SETTINGS_SECTIONS.map((section) => ({
         path: section.path,
-        title: `${section.label} · Settings · Watchtower Lab`,
+        title: `${section.label} · Settings · UI Watchtower Lab`,
         component: SettingsSectionPage,
         data: { section }
       }))

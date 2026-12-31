@@ -10,7 +10,7 @@ import { labBackend } from './lab-backend';
 import { labFragments } from './lab-fragments';
 
 /**
- * The Watchtower Lab's server: the mock backend, the fragment and the
+ * The UI Watchtower Lab's server: the mock backend, the fragment and the
  * server-rendered shell, all on one origin. `ng serve` runs it in
  * development; the suite runs the built `server.mjs`.
  */

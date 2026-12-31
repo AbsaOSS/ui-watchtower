@@ -113,7 +113,7 @@ const SAND = ['#ffcda5', '#ffb57b', '#cc9162'];
         <div>
           <h1>Home</h1>
           <p>
-            Watchtower Lab shows what the ui-watchtower library records about
+            UI Watchtower Lab shows what the ui-watchtower library records about
             how an app is used, and what it keeps out. Each topic runs a small
             example and shows what was sent, step by step.
           </p>

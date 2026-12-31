@@ -336,7 +336,7 @@ test('away from its section, a feature page has its full name', async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await openLab(page, 'explore/feature-usage');
-  await expect(page).toHaveTitle('Feature usage · Watchtower Lab');
+  await expect(page).toHaveTitle('Feature usage · UI Watchtower Lab');
   await expect(page.locator('h1')).toHaveText('Feature usage');
   await expect(page.locator('.lab-nav__toggle')).toContainText('Feature usage');
 });

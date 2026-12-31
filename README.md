@@ -43,7 +43,7 @@ projects/ngx-ui-watchtower/
   README.md         usage guide, published to npm
   DESIGN.md         full design
   package.json      the published package's manifest
-projects/watchtower-lab/           the Watchtower Lab: a testing app, never published
+projects/watchtower-lab/           the UI Watchtower Lab: a testing app, never published
   server/                          its server: mock backend, fragment gateway, SSR
 projects/watchtower-lab-fragment/  the lab's embedded application: a second app it embeds
 playwright/                        the lab's end-to-end suite (Playwright)
@@ -82,7 +82,7 @@ application does. Tests and the typecheck read the core's source.
 | `npm run api:check`     | Builds both packages, then compares their public APIs          |
 | `npm run api:update`    | Builds both packages, then rewrites their snapshots            |
 | `npm run smoke`         | Installs the built packages, packed, into throwaway consumers  |
-| `npm run lab`           | Starts the Watchtower Lab on http://localhost:4280             |
+| `npm run lab`           | Starts the UI Watchtower Lab on http://localhost:4280          |
 | `npm run lab:build`     | Builds the lab's fragment and shell                            |
 | `npm run e2e`           | Builds the lab and runs the Playwright suite                   |
 | `npm run e2e:ui`        | Builds the lab, and opens the suite in Playwright's UI         |
@@ -114,7 +114,7 @@ Four checks guard what consumers depend on:
   shell with `/rum`, and with the Event Inspector. It installs from the
   registry, so it needs a network.
 
-## Watchtower Lab
+## UI Watchtower Lab
 
 A testing app for the library, built from its source, so a change shows up
 on save. `npm run lab` starts it on http://localhost:4280. Its shell is

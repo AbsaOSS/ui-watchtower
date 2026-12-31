@@ -83,7 +83,7 @@ test("Settings opens from the header's Settings icon, as a page of its own, and 
   await expect(icon).toHaveAttribute('aria-pressed', 'false');
   await icon.click();
   await expect(page).toHaveURL(/\/settings\?destination=noop$/);
-  await expect(page).toHaveTitle('Settings · Watchtower Lab');
+  await expect(page).toHaveTitle('Settings · UI Watchtower Lab');
   await expect(icon).toHaveAttribute('aria-pressed', 'true');
   // The whole page: its sections are the only sidebar, at the page's edge.
   await expect(page.locator('.lab-nav')).toHaveCount(0);
@@ -121,7 +121,7 @@ test("the header's Settings button toggles it, and every way out asks before dro
   const header = page.locator('.lab-header');
   const gear = header.getByRole('button', { name: 'Settings', exact: true });
   const home = header.getByRole('link', {
-    name: 'Watchtower Lab',
+    name: 'UI Watchtower Lab',
     exact: true
   });
   await gear.click();
@@ -266,7 +266,7 @@ test('each section of Settings is a page of its own, listed by area, saying how 
   const main = page.getByRole('main');
   await settingsSection(page, 'Logging');
   await expect(page).toHaveURL(/\/settings\/logging\?destination=noop$/);
-  await expect(page).toHaveTitle('Logging · Settings · Watchtower Lab');
+  await expect(page).toHaveTitle('Logging · Settings · UI Watchtower Lab');
   await expect(main).toContainText('In the URL · applies on reload');
   await settingsSection(page, 'RUM broker');
   await expect(main).toContainText(

@@ -166,7 +166,7 @@ jobs:
       - name: Install browsers
         run: npx playwright install --with-deps chromium webkit
 
-      - name: Run the Watchtower Lab suite
+      - name: Run the UI Watchtower Lab suite
         run: npm run e2e
 
       - name: Upload the report

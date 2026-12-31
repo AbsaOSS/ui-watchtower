@@ -100,7 +100,7 @@ test("the header's logo and name lead to Explore's Home, from either area, keepi
   await openLab(page, 'bi?destination=noop');
   const home = page
     .locator('.lab-header')
-    .getByRole('link', { name: 'Watchtower Lab', exact: true });
+    .getByRole('link', { name: 'UI Watchtower Lab', exact: true });
 
   await home.click();
   await expect(page).toHaveURL(/\/explore\?destination=noop$/);

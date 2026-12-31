@@ -2726,7 +2726,7 @@ absolute URL. Its scripts run in the hidden iframe, whose location is the
 host page's, so a relative `main.js` in its `index.html` resolves against the
 shell's address — and loads the shell's own bundle. Build it with `deployUrl`
 (and `baseHref`) set to the prefix the gateway routes to it, such as
-`/_fragment/cart/`. The Watchtower Lab's fragment is built this way.
+`/_fragment/cart/`. The UI Watchtower Lab's fragment is built this way.
 
 A forwarded **error** has no metadata to carry that origin in —
 `recordError` takes none — so the RUM sink folds a differing origin into the
