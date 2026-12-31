@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { EXPLORE_GROUPS, EXPLORE_PAGES } from '../shell.config';
+import { ExploreHomeFlow } from './home-flow.component';
 
 /** The logo's sand colour: lit, itself and shaded. */
 const SAND = ['#ffcda5', '#ffb57b', '#cc9162'];
@@ -8,7 +9,7 @@ const SAND = ['#ffcda5', '#ffb57b', '#cc9162'];
 /** Explore's start page: what the lab shows, and its topics. */
 @Component({
   selector: 'lab-explore-home-page',
-  imports: [RouterLink],
+  imports: [ExploreHomeFlow, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="lab-page lab-explore-home">
@@ -118,12 +119,7 @@ const SAND = ['#ffcda5', '#ffb57b', '#cc9162'];
           </p>
         </div>
       </div>
-      <ol class="lab-pipeline" aria-label="How an event travels">
-        <li>Your app</li>
-        <li>ui-watchtower times, counts and removes personal data</li>
-        <li>AWS CloudWatch RUM receives it</li>
-        <li>Your dashboards and queries</li>
-      </ol>
+      <lab-home-flow />
       @for (group of groups; track group.name) {
         <h2>{{ group.name }}</h2>
         <ul class="lab-topics">

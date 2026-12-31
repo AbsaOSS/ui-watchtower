@@ -182,6 +182,60 @@ test("the waves of Home's logo start above its arc, with a gap", async ({
   expect(gap).toBeGreaterThan(3);
 });
 
+test("Home shows where each kind goes, none of them needed: events to RUM or another destination, logs to the app's own backend", async ({
+  page
+}) => {
+  await openLab(page, 'explore');
+  const flow = page.getByRole('list', { name: 'Where telemetry goes' });
+  const steps = flow.locator('.lab-flow__step');
+  await expect(steps.locator('.lab-flow__title')).toHaveText([
+    'Your app uses any of',
+    'ui-watchtower',
+    'Destinations',
+    'Your dashboards'
+  ]);
+  await expect(steps.last()).toContainText('Each kind works alone.');
+  await expect(steps.first().getByRole('listitem')).toHaveText([
+    /^Scenarios/,
+    /^BI events/,
+    /^Logs/
+  ]);
+  await expect(steps.nth(2).getByRole('listitem')).toHaveText([
+    /Scenarios.*BI events.*AWS CloudWatch RUM/,
+    /another destination.*You write it once/,
+    /Logs.*Your own log backend/
+  ]);
+});
+
+test("the lines on Home's diagram stay apart, so each can be followed", async ({
+  page
+}) => {
+  await openLab(page, 'explore');
+  const apart = await page.locator('.lab-flow__lines').evaluateAll((drawings) =>
+    drawings.map((drawing) => {
+      const [scenarios, events] = ['scenario', 'bi'].map((kind) => {
+        const line = drawing.querySelector<SVGPathElement>(
+          `.lab-flow--${kind}`
+        )!;
+        const matrix = line.getScreenCTM()!;
+        return Array.from({ length: 41 }, (_, i) => {
+          const { x, y } = line.getPointAtLength(
+            (line.getTotalLength() * i) / 40
+          );
+          return new DOMPoint(x, y).matrixTransform(matrix);
+        });
+      });
+      return Math.min(
+        ...scenarios.flatMap((one) =>
+          events.map((other) => Math.hypot(one.x - other.x, one.y - other.y))
+        )
+      );
+    })
+  );
+  expect(apart).toHaveLength(3);
+  expect(Math.min(...apart)).toBeGreaterThan(12);
+});
+
 test("with less motion asked for, Home's logo is there at once, still", async ({
   page
 }) => {

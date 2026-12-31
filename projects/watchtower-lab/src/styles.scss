@@ -2013,22 +2013,196 @@ html.lab-insets {
   }
 }
 
-.lab-pipeline {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+// Home's diagram: where each kind of telemetry goes. Four steps in a row, with
+// lines between them, drawn for cards as high as here: they stretch with them.
+.lab-flow {
+  --gap: 4.5rem;
+
+  display: grid;
+  grid-template-columns:
+    minmax(9rem, 11fr) minmax(10rem, 12fr) minmax(12rem, 16fr)
+    minmax(9rem, 11fr);
+  column-gap: var(--gap);
+  list-style: none;
+}
+
+.lab-flow,
+.lab-flow__cards {
   margin: 0;
   padding: 0;
   list-style: none;
-  li {
-    padding: 0.5rem 0.75rem;
-    border: 0.0625rem solid var(--cps-color-line-mid);
-    border-radius: 0.375rem;
-    background-color: #fff;
+}
+
+.lab-flow--scenario {
+  --kind: var(--cps-color-calm);
+}
+
+.lab-flow--bi {
+  --kind: #e0580c;
+}
+
+.lab-flow--log {
+  --kind: var(--cps-color-info-darken2);
+}
+
+.lab-flow--other {
+  --kind: var(--cps-text-secondary);
+}
+
+.lab-flow__step {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(19.5rem, 1fr);
+  gap: 0.5rem;
+}
+
+.lab-flow__cards {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 0.75rem;
+}
+
+.lab-flow__card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.125rem;
+  padding: 0.5rem 0.875rem;
+  border: 0.0625rem solid var(--cps-color-line-mid);
+  border-radius: 0.5rem;
+  background-color: #fff;
+  font-size: 0.875rem;
+  line-height: 1.3;
+
+  strong {
+    font-size: 1rem;
   }
-  li + li::before {
-    content: '→ ';
-    color: var(--cps-text-secondary);
+}
+
+// Not in use, but it could be.
+.lab-flow__card--other {
+  border: 0.0938rem dashed var(--cps-text-secondary);
+  background-color: transparent;
+}
+
+.lab-flow__kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+}
+
+// Its colour is a capsule, as the logo's parts are.
+.lab-flow__kind::before {
+  content: '';
+  display: inline-block;
+  width: 0.875rem;
+  height: 0.4rem;
+  margin-right: 0.375rem;
+  border-radius: 1rem;
+  background-color: var(--kind);
+  vertical-align: middle;
+}
+
+// Lit as the logo is.
+.lab-flow__library {
+  grid-auto-rows: auto;
+  align-content: center;
+  padding: 1rem 1.125rem;
+  border: 0.0625rem solid #500a28;
+  border-radius: 0.75rem;
+  background: radial-gradient(
+    circle at 30% 20%,
+    #b52759,
+    #870a3c 35%,
+    #640032 70%,
+    #500a28
+  );
+  color: #fff;
+
+  li {
+    display: flex;
+    gap: 0.5rem;
+
+    &::before {
+      content: '✓' / '';
+      color: #ffcda5;
+    }
+  }
+}
+
+.lab-flow__card--dashboards {
+  gap: 1rem;
+  text-align: center;
+
+  path {
+    fill: none;
+    stroke: var(--kind);
+    stroke-width: 9px;
+    stroke-linecap: round;
+  }
+}
+
+.lab-flow__lines {
+  position: absolute;
+  grid-area: 2 / 1;
+  inset: 0 100% 0 auto;
+  width: var(--gap);
+  height: 100%;
+
+  path {
+    fill: none;
+    stroke: var(--kind);
+    stroke-width: 2px;
+  }
+
+  .lab-flow--other {
+    stroke-dasharray: 4 4;
+  }
+
+  .lab-flow__end {
+    fill: var(--kind);
+    stroke-dasharray: none;
+    stroke-linejoin: round;
+  }
+}
+
+// Too narrow for the lines: the steps are under each other, each one's cards
+// side by side, or on a phone under each other too.
+@container lab-main (max-width: 57.5rem) {
+  .lab-flow {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.25rem;
+  }
+
+  .lab-flow__step {
+    grid-template-rows: none;
+
+    & + &::before {
+      content: '↓' / '';
+      color: var(--cps-text-secondary);
+      font-size: 1.5rem;
+      line-height: 1;
+      text-align: center;
+    }
+  }
+
+  .lab-flow__cards {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+
+  .lab-flow__card--dashboards svg {
+    height: 4rem;
+  }
+
+  .lab-flow__lines {
+    display: none;
+  }
+}
+
+@container lab-main (max-width: 36rem) {
+  .lab-flow__cards {
+    grid-auto-flow: row;
   }
 }
 
