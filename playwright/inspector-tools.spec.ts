@@ -10,7 +10,7 @@ async function openInspector(page: Page, dock = 'right'): Promise<void> {
       localStorage.setItem(key, JSON.stringify({ dock: d }));
     }
   }, dock);
-  await openLab(page, 'inspector');
+  await openLab(page, 'event-inspector');
   await page.locator('.lab-header-button').click();
   await expect(page.locator('uwt-inspector')).toBeVisible();
 }
@@ -214,7 +214,7 @@ test('a blocked window falls back to the dialog, and says so once', async ({
   await page.addInitScript(() => {
     window.open = () => null;
   });
-  await openLab(page, 'inspector');
+  await openLab(page, 'event-inspector');
 
   await press(page, 'Separate window');
   await expect(page.locator('.cps-dialog uwt-inspector')).toBeVisible();
@@ -296,7 +296,9 @@ test('captureBeforeOpen shows what was sent before opening, and keeps on while c
       JSON.stringify({ dock: 'right' })
     )
   );
-  await openLab(page, 'inspector', { inspector: { captureBeforeOpen: 50 } });
+  await openLab(page, 'event-inspector', {
+    inspector: { captureBeforeOpen: 50 }
+  });
   await press(page, 'One of each kind');
 
   await page.locator('.lab-header-button').click();

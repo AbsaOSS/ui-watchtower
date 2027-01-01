@@ -137,7 +137,7 @@ test('Settings opens at the section about the page it is opened from', async ({
     // Embedded apps report over the broadcast channel, set there too.
     iframe: 'Delivery',
     'web-fragment': 'Delivery',
-    inspector: 'Event Inspector',
+    'event-inspector': 'Event Inspector',
     wire: 'RUM broker',
     // About all of it.
     explore: 'Overview',
@@ -1455,7 +1455,7 @@ for (const { os, userAgent, ctrl, all } of [
       await expect(page.locator('uwt-inspector')).toBeVisible();
 
       // The server, which renders the page first, may be on another system.
-      await openLab(page, 'inspector', {
+      await openLab(page, 'event-inspector', {
         inspector: {
           shortcuts: [
             { code: 'F9', ctrl: true, alt: true, shift: true, meta: true }
@@ -1495,11 +1495,11 @@ test('a shortcut is added once', async ({ page }) => {
 test("the Event Inspector's page says when no shortcut opens it", async ({
   page
 }) => {
-  await openLab(page, 'inspector');
+  await openLab(page, 'event-inspector');
   await expect(page.getByRole('main')).toContainText('Shortcut: Shift+E+I.');
-  await openLab(page, 'inspector', { inspector: { shortcuts: [] } });
+  await openLab(page, 'event-inspector', { inspector: { shortcuts: [] } });
   await expect(page.getByRole('main')).toContainText('No keyboard shortcut');
-  await openLab(page, 'inspector?inspector=noshortcut');
+  await openLab(page, 'event-inspector?inspector=noshortcut');
   await expect(page.getByRole('main')).toContainText('No keyboard shortcut');
 });
 
@@ -1591,7 +1591,7 @@ test('inspector settings: a custom shortcut, a smaller section, a smaller view',
   page
 }) => {
   await asPane(page);
-  await openLab(page, 'inspector', {
+  await openLab(page, 'event-inspector', {
     inspector: {
       maxEventsPerSection: 10,
       maxPayloadCharsInView: 1000,

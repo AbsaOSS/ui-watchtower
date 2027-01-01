@@ -20,7 +20,7 @@ const inset = (page: Page, side: string) =>
   );
 
 test.beforeEach(async ({ page }) => {
-  await openLab(page, 'inspector');
+  await openLab(page, 'event-inspector');
 });
 
 test('opens from the header as a dialog, with the mark and the transparency slider', async ({

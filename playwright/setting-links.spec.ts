@@ -31,22 +31,27 @@ type Config = Record<string, object>;
 
 /** Every link from a page to a setting: where it is, its name, and the setting. */
 const LINKS: [string, Config, string, string][] = [
-  ['inspector', {}, 'Change (Shortcuts', 'inspector.shortcuts'],
+  ['event-inspector', {}, 'Change (Shortcuts', 'inspector.shortcuts'],
   [
-    'inspector?inspector=noshortcut',
+    'event-inspector?inspector=noshortcut',
     {},
     'Add one (Shortcuts',
     'inspector.shortcuts'
   ],
-  ['inspector?inspector=off', {}, 'Turn on (Availability', 'start.inspector'],
   [
-    'inspector',
+    'event-inspector?inspector=off',
+    {},
+    'Turn on (Availability',
+    'start.inspector'
+  ],
+  [
+    'event-inspector',
     {},
     'Change (Events kept per kind',
     'inspector.maxEventsPerSection'
   ],
   [
-    'inspector',
+    'event-inspector',
     {},
     'Change (Payload characters shown',
     'inspector.maxPayloadCharsInView'
@@ -196,7 +201,7 @@ test('closing Settings goes back to the link that opened it, even after applying
   await expect(link).toBeFocused();
 
   // One that is gone, as what it turned on is on: the Settings icon.
-  await openLab(page, 'inspector?inspector=off');
+  await openLab(page, 'event-inspector?inspector=off');
   await main(page).getByRole('link', { name: 'Turn on (Availability' }).click();
   await expectShown(page, 'start.inspector');
   await page.getByRole('combobox', { name: 'Availability' }).press('ArrowDown');
@@ -234,7 +239,7 @@ test('showing a setting scrolls its section only: the way back stays in sight in
 test("with the Event Inspector off, the header's button leads to its setting, and its page's controls are off", async ({
   page
 }) => {
-  await openLab(page, 'inspector?inspector=off');
+  await openLab(page, 'event-inspector?inspector=off');
   await expect(main(page)).toContainText('turned off in this run');
   for (const dock of await main(page).getByRole('radio').all()) {
     await expect(dock).toBeDisabled();
@@ -372,7 +377,7 @@ test('the pages of the embedded app say which channel it reports over', async ({
 test("the Event Inspector's page says how much it keeps and shows", async ({
   page
 }) => {
-  await openLab(page, 'inspector', {
+  await openLab(page, 'event-inspector', {
     inspector: { maxEventsPerSection: 10, maxPayloadCharsInView: 1000 }
   });
   await expect(main(page)).toContainText('the latest 10 events of each kind');

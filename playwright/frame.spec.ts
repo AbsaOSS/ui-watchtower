@@ -9,7 +9,7 @@ const PAGES = [
   'lifecycle',
   'iframe',
   'web-fragment',
-  'inspector',
+  'event-inspector',
   'wire',
   'explore',
   'explore/feature-health',

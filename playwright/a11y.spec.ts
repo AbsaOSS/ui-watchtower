@@ -13,7 +13,7 @@ const PAGES = [
   'lifecycle',
   'iframe',
   'web-fragment',
-  'inspector',
+  'event-inspector',
   'wire',
   'explore',
   'explore/feature-health',
@@ -23,7 +23,7 @@ const PAGES = [
   'explore/when-rum-fails',
   'explore/apps-inside-apps',
   // With something off, and links to turn it on.
-  'inspector?inspector=off',
+  'event-inspector?inspector=off',
   'scenarios?scenarios.enabled=false&bi.enabled=false&logging.enabled=false',
   'explore/feature-usage?bi.enabled=false&destination=noop',
   'settings',
@@ -129,7 +129,7 @@ test('the Event Inspector with events, rows open, a filter being built with its 
       JSON.stringify({ dock: 'right' })
     )
   );
-  await openLab(page, 'inspector');
+  await openLab(page, 'event-inspector');
   await page.locator('.lab-header-button').click();
   await press(page, 'One of each kind');
   await press(page, 'An unknown event type');

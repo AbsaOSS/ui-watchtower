@@ -145,7 +145,7 @@ export const SHELL_PAGES: (LabPage & {
       import('./pages/web-fragment.page').then((m) => m.WebFragmentPage)
   },
   {
-    path: 'inspector',
+    path: 'event-inspector',
     counterpart: 'explore',
     settings: 'event-inspector',
     group: 'Tools',
