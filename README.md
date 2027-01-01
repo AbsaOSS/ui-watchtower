@@ -139,17 +139,15 @@ a Web Fragment).
 Each has a few examples in plain words, **What was sent**, as readable cards
 followed until the mock backend has them, with their raw JSON a click away, and
 the code an app writes for the same. Some also **Try a setting**: one switch,
-applied with a reload, as Settings applies its changes. Explore has no run
-chips: a banner says when the run isn't the lab's default, with **Reset to
-defaults**.
+applied with a reload, as Settings applies its changes.
 
 The **Workbench** has every control, one page per concern, in four groups.
 **Telemetry**, the same three kinds: **Scenarios**, **BI events** and
 **Logging**. **Common**, what they share: **Identity**, **Privacy** and
 **Lifecycle**. The pages of both have a **Results** column beside their
 buttons — the page's own readout, and what it sent, ticked once the mock
-backend has it. **Embedded apps**: **Iframe** and **Web Fragment** (the same
-second app in a plain iframe, and as a
+backend has it, or why nothing reaches RUM in this run. **Embedded apps**:
+**Iframe** and **Web Fragment** (the same second app in a plain iframe, and as a
 [Web Fragment](https://web-fragments.dev) through the server's gateway,
 each forwarding through the shell over the tab's own channel, with the
 shell's event namespace, and with the features the shell turns off turned off
@@ -210,18 +208,18 @@ level. Where a setting keeps something from working, the page says so, with a
 link such as **Turn on scenarios**; with the Event Inspector off, its button in
 the header is that link. Closing Settings goes back to the link that opened it.
 
-The header's logo and name lead to Explore's **Home** page,
-from either area. In the Workbench, the header's chips show how this
-load runs, each a link to that setting;
-where the broker is set differently for the next one, its chip says so:
-`broker: ok → null after reload`. On a narrow screen, or beside a docked
-pane, the chips fold behind **Run settings**, and the page list behind
-**Pages**.
+The header is the same in both areas. Its logo and name lead to Explore's
+**Home** page. While some settings differ from the lab's defaults, **Changed
+settings** beside them counts these, and names them on hover or focus: those in
+the address, the mock broker's answer and the debug flags, the same ones
+Settings' **Overview** lists, where it leads, to reset each or all. The Overview
+also says when the broker has been set otherwise since the page loaded, as that
+applies with the next load. On a narrow screen, or beside a docked pane, the
+page list folds behind **Pages**.
 The header's **Event Inspector** button opens the inspector, and closes it again.
 The header also says who is signed in, or **Signed out**: its menu signs in as
 Anna or Ben, or out, on any page, and leads to **Identity**. The fragments sign
-in and out too. On a phone it is an icon, as is the Workbench's **Event
-Inspector** button, beside **Run settings**.
+in and out too. On a phone it is an icon, as is the **Event Inspector** button.
 
 Options, read once at startup like an app's configuration, and kept in the
 address from the start page and through the page links, so a reload keeps
@@ -244,7 +242,7 @@ value transform is `mask-order-ids`. One more, `lab`, is the lab's own:
 `?lab.logBatching=true` makes its log provider batch, and send when the
 library flushes it. `?scenarios.enabled=false`, and the same for `bi` and
 `logging`, turns one feature off while RUM keeps running: Results and
-Explore's banner then name it. A value reads as JSON, or else as text:
+**What was sent** then name it. A value reads as JSON, or else as text:
 `?scenarios.emitLifecycleEvents=true`, `?bi.dedupWindowMs=0`,
 `?redaction.scanValuePatterns=["email"]`. **Settings** edits them,
 with a control for each setting — switches, numbers, lists to pick from, lists
@@ -289,9 +287,10 @@ through the URL, the links from the pages to them, the debug flags, and the
 Event Inspector's docks,
 shortcut, pause, kinds, search, filters, export, paging, resizing, links
 between an error and its log event, and events kept from before opening —
-Explore's topics, each followed to the mock backend, its banner and the area
-switch — and the lab's own frame: results beside the buttons, the header and
-nav folding when narrow, and no page wider than a phone. It also runs axe-core's
+Explore's topics, each followed to the mock backend, and the area switch — and
+the lab's own frame: results beside the buttons, the header and its count of
+changed settings, the nav folding when narrow, and no page wider than a phone. It
+also runs axe-core's
 WCAG 2.2 A and AA rules on every lab page and on the Event Inspector with its
 Export menu and filter help open, measures the contrast of its coloured
 text, and checks its states under forced colours. Internal edge cases —

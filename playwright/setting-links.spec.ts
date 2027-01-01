@@ -258,23 +258,6 @@ test("with the Event Inspector off, the header's button leads to its setting, an
   await expectShown(page, 'start.inspector');
 });
 
-test("the header's chips lead to their very settings", async ({ page }) => {
-  for (const [chip, setting] of [
-    ['destination: rum', 'start.destination'],
-    ['telemetry: on', 'start.telemetry'],
-    ['broker: ok', 'rum.mode'],
-    ['rum telemetries:', 'rum.telemetries'],
-    ['channel: shared', 'start.channel']
-  ]) {
-    await openLab(page, 'bi?channel=shared');
-    const link = page.locator('.lab-chips').getByRole('link', { name: chip });
-    await link.click();
-    await expectShown(page, setting);
-    await back(page).click();
-    await expect(link).toBeFocused();
-  }
-});
-
 test("the Overview's lists lead to their very settings", async ({ page }) => {
   await openLab(page, 'settings', { scenarios: { maxSteps: 7 } });
   await main(page)

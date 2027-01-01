@@ -47,7 +47,8 @@ test('Settings sets the broker, all at once with Apply and reload; the header te
   });
 
   await press(page, 'Apply and reload');
-  await expect(page.locator('.lab-header')).toContainText('broker: null');
+  // Its answer, the telemetries and the sample rate.
+  await expect(page.locator('.lab-changed')).toHaveText(/settings:\s+3\s*$/);
   expect(await backend.state()).toMatchObject({
     brokerMode: 'null',
     telemetries: ['errors', 'performance', 'http', 'replay'],
@@ -59,12 +60,6 @@ test('Settings sets the broker, all at once with Apply and reload; the header te
       name: 'Laid over the app monitor config (JSON)'
     })
   ).toHaveValue('{"sessionSampleRate":0}');
-
-  // Set elsewhere, for the next load: the header says so.
-  await backend.setBrokerMode('ok');
-  await expect(page.locator('.lab-header')).toContainText(
-    'broker: null → ok after reload'
-  );
 });
 
 test('the mock backend keeps only what has the shape it stores', async ({

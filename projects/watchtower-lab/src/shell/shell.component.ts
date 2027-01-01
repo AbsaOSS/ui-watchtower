@@ -1,4 +1,4 @@
-import { isPlatformBrowser, NgTemplateOutlet } from '@angular/common';
+import { isPlatformBrowser } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -30,13 +30,12 @@ import { filter } from 'rxjs';
 import { UwtTelemetrySink } from '@absaoss-cps/ngx-ui-watchtower';
 import { UwtEventInspectorService } from '@absaoss-cps/ngx-ui-watchtower/event-inspector';
 import { LabActivity } from '../lab/lab-activity.service';
+import { LabChangedSettingsComponent } from '../lab/lab-changed-settings.component';
 import { LabLayout } from '../lab/lab-layout.service';
-import { LabRumCredentialsProvider } from '../lab/lab-rum-credentials.provider';
 import { LabLiveScenario } from '../lab/lab-live-scenario.service';
 import { LabReturnPage } from '../lab/lab-return-page';
-import { LabRunBannerComponent } from '../lab/lab-run-banner.component';
 import { ANNA, BEN, LAB_USER_NAMES } from '../lab/lab-users';
-import { labTelemetriesLabel, LabWire } from '../lab/lab-wire.service';
+import { LabWire } from '../lab/lab-wire.service';
 import {
   EXPLORE_GROUPS,
   EXPLORE_PAGES,
@@ -45,19 +44,6 @@ import {
   SHELL_PAGES,
   SHELL_SETTINGS
 } from './shell.config';
-
-/**
- * The broker's setting as this page load got it, and the next load's when
- * that differs: `ok → null after reload`.
- */
-function inEffect(now?: string, next?: string): string {
-  if (now === undefined) {
-    return next ?? '…';
-  }
-  return next === undefined || next === now
-    ? now
-    : `${now} → ${next} after reload`;
-}
 
 /**
  * The area last used, for the server: it answers `/` with that area's start
@@ -74,8 +60,7 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
     CpsIconComponent,
     CpsMenuComponent,
     CpsTooltipDirective,
-    LabRunBannerComponent,
-    NgTemplateOutlet,
+    LabChangedSettingsComponent,
     RouterLink,
     RouterOutlet
   ],
@@ -94,19 +79,7 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
           height="32" />
         <strong class="lab-title">UI Watchtower Lab</strong>
       </a>
-      <!-- Inline when there's room; otherwise behind Run settings. Explore
-        has none: a banner says when the run isn't the lab's default. -->
-      @if (area() === 'workbench') {
-        <div class="lab-chips">
-          <ng-container [ngTemplateOutlet]="chips" />
-        </div>
-        <details #runSettings class="lab-run-settings">
-          <summary>Run settings</summary>
-          <div class="lab-run-settings__panel">
-            <ng-container [ngTemplateOutlet]="chips" />
-          </div>
-        </details>
-      }
+      <lab-changed-settings />
       <span class="lab-spacer"></span>
       <button
         type="button"
@@ -158,60 +131,6 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
         <cps-icon icon="settings" size="1.25rem" />
       </button>
     </header>
-
-    <!-- Each chip leads to its setting; a custom config, to what differs. -->
-    <ng-template #chips>
-      <a
-        class="lab-chip"
-        routerLink="/settings/delivery"
-        fragment="start.destination"
-        data-setting="start.destination"
-        queryParamsHandling="preserve"
-        >destination: {{ options.destination }}</a
-      >
-      <a
-        class="lab-chip"
-        routerLink="/settings/delivery"
-        fragment="start.telemetry"
-        data-setting="start.telemetry"
-        queryParamsHandling="preserve"
-        >telemetry: {{ options.telemetry ? 'on' : 'off' }}</a
-      >
-      <a
-        class="lab-chip"
-        routerLink="/settings/rum-broker"
-        fragment="rum.mode"
-        data-setting="rum.mode"
-        queryParamsHandling="preserve"
-        >broker: {{ broker() }}</a
-      >
-      <a
-        class="lab-chip"
-        routerLink="/settings/rum-broker"
-        fragment="rum.telemetries"
-        data-setting="rum.telemetries"
-        queryParamsHandling="preserve"
-        >rum telemetries: {{ telemetries() }}</a
-      >
-      @if (options.channel === 'shared') {
-        <a
-          class="lab-chip"
-          routerLink="/settings/delivery"
-          fragment="start.channel"
-          data-setting="start.channel"
-          queryParamsHandling="preserve"
-          >channel: shared</a
-        >
-      }
-      @if (customConfig) {
-        <a
-          class="lab-chip"
-          routerLink="/settings"
-          queryParamsHandling="preserve"
-          >config: custom</a
-        >
-      }
-    </ng-template>
 
     <div class="lab-layout" [class.lab-layout--under]="inSettings()">
       <div class="lab-layout__grid">
@@ -313,9 +232,6 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
         <div
           [class.lab-main]="!inSettings()"
           [attr.role]="inSettings() ? null : 'main'">
-          @if (area() === 'explore' && !inSettings()) {
-            <lab-run-banner />
-          }
           <router-outlet />
         </div>
       </div>
@@ -347,13 +263,11 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
   `
 })
 export class ShellComponent {
-  protected readonly options = inject(LAB_OPTIONS);
-  protected readonly customConfig = Object.keys(this.options.config).length > 0;
   protected readonly live = inject(LabLiveScenario);
   protected readonly wire = inject(LabWire);
   protected readonly inspector = inject(UwtEventInspectorService);
   /** Off, it can't open: its button leads to the setting that turns it on. */
-  protected readonly inspectorOff = this.options.inspector === 'off';
+  protected readonly inspectorOff = inject(LAB_OPTIONS).inspector === 'off';
   protected readonly identity = signal<{ sessionId?: string; userId?: string }>(
     {}
   );
@@ -445,22 +359,6 @@ export class ShellComponent {
 
   protected readonly current = computed(() => this.page()?.label ?? '');
 
-  private readonly credentials = inject(LabRumCredentialsProvider);
-  protected readonly broker = computed(() =>
-    inEffect(
-      this.credentials.startup()?.mode,
-      this.wire.polled() ? this.wire.brokerMode() : undefined
-    )
-  );
-
-  protected readonly telemetries = computed(() => {
-    const startup = this.credentials.startup();
-    return inEffect(
-      startup && labTelemetriesLabel(startup.telemetries),
-      this.wire.polled() ? this.wire.telemetriesLabel() : undefined
-    );
-  });
-
   private readonly sink = inject(UwtTelemetrySink);
   private readonly document = inject(DOCUMENT);
   private readonly navToggle =
@@ -468,9 +366,6 @@ export class ShellComponent {
 
   private readonly gear =
     viewChild.required<ElementRef<HTMLButtonElement>>('gear');
-
-  private readonly runSettings =
-    viewChild<ElementRef<HTMLDetailsElement>>('runSettings');
 
   private readonly router = inject(Router);
   private readonly returnPage = inject(LabReturnPage);
@@ -505,8 +400,6 @@ export class ShellComponent {
             setting: this.router.parseUrl(this.router.url).fragment ?? undefined
           });
         }
-        // Its chips lead into Settings: it folds away once one is followed.
-        this.runSettings()?.nativeElement.removeAttribute('open');
         if (this.browser) {
           this.document.cookie = `${AREA_COOKIE}=${this.area()}; path=/; max-age=31536000; samesite=lax`;
         }
@@ -554,7 +447,7 @@ export class ShellComponent {
     ].filter((link) => link.dataset.setting === setting);
     for (const way of [...links.reverse(), this.gear().nativeElement]) {
       if (this.document.activeElement === this.document.body) {
-        // Does nothing on a hidden one, such as a folded chip.
+        // Does nothing on a hidden one.
         way.focus();
       }
     }

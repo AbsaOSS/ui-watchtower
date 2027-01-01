@@ -201,6 +201,32 @@ export async function openLab(
   await expect(page.getByRole('main').locator('h1').first()).toBeVisible();
 }
 
+/**
+ * The header counts this run's settings other than the lab's defaults, and
+ * names them on hover: `settings`, such as `Destination: noop`, and no others.
+ */
+export async function expectChanged(
+  page: Page,
+  settings: string[]
+): Promise<void> {
+  const count = page.locator('.lab-changed');
+  if (!settings.length) {
+    await expect(count).toHaveCount(0);
+    return;
+  }
+  await expect(count).toHaveText(
+    new RegExp(`Changed settings:\\s+${settings.length}\\s*$`)
+  );
+  await count.hover();
+  const tooltip = page.getByRole('tooltip');
+  for (const setting of settings) {
+    await expect(tooltip).toContainText(setting);
+  }
+  // Out of the way of what comes next.
+  await page.mouse.move(0, 0);
+  await expect(tooltip).toHaveCount(0);
+}
+
 /** Waits until RUM has started a session, as the status bar shows; its id. */
 export async function sessionStarted(page: Page): Promise<string> {
   const status = page.locator('.lab-status');

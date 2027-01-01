@@ -8,65 +8,49 @@ import {
 } from '@angular/core';
 import {
   UWT_BI_TELEMETRY_CONFIG,
-  UWT_DEFAULT_TELEMETRY_CONFIG,
   UWT_LOG_CONFIG,
   UWT_REDACT_CONFIG,
   UWT_SCENARIO_TELEMETRY_CONFIG,
-  UWT_TELEMETRY_IDENTITY,
-  uwtIsDebugEnabled
+  UWT_TELEMETRY_IDENTITY
 } from '@absaoss-cps/ngx-ui-watchtower';
-import {
-  UWT_DEFAULT_INSPECTOR_CONFIG,
-  UWT_DEFAULT_INSPECTOR_SHORTCUTS,
-  UWT_EVENT_INSPECTOR_CONFIG
-} from '@absaoss-cps/ngx-ui-watchtower/event-inspector';
+import { UWT_EVENT_INSPECTOR_CONFIG } from '@absaoss-cps/ngx-ui-watchtower/event-inspector';
 import { labCheckConfig } from './lab-config-check';
 import { parseJsonObject } from './lab-json';
 import {
-  LAB_DEFAULTS,
-  LAB_OPTIONS,
-  labOptions,
-  labSearch,
-  LabOptions
-} from './lab-options';
+  brokerEntry,
+  bySection,
+  isObject,
+  LabModifiedSettings,
+  LabSettingsDifference,
+  LabStart,
+  modeEntry,
+  OVERLAY_DEFAULTS,
+  overlayEntry,
+  own,
+  same,
+  show,
+  START_DEFAULTS,
+  startEntry,
+  startKeys,
+  startOf,
+  telemetriesEntry
+} from './lab-modified-settings.service';
+import { LAB_OPTIONS, labSearch } from './lab-options';
 import {
-  LAB_DEBUG_FLAGS,
   LAB_SETTINGS_BY_ID,
-  LAB_SETTINGS_SECTIONS,
   LabDebugFlag,
   LabField,
-  labSettingId,
   labSettingsSection,
   LabSettingsSection
 } from './lab-settings-fields';
-import { labDescribeShortcut, LabShortcut } from './lab-shortcuts.component';
-import {
-  LabBrokerMode,
-  labTelemetriesLabel,
-  LabTelemetry,
-  LabWire
-} from './lab-wire.service';
-
-/** How the lab starts: its options, but the overlay. */
-type LabStart = Omit<LabOptions, 'config'>;
+import { LabBrokerMode, LabTelemetry, LabWire } from './lab-wire.service';
 
 /**
- * A setting in one of Settings' lists: changed and not applied yet, or one
- * this load runs with otherwise than the lab's default.
+ * A setting in one of Settings' lists: changed and not applied yet, from what
+ * is applied, or one this load runs with otherwise than the lab's default.
+ * `from` and `to` are empty where the JSON isn't an object.
  */
-export interface LabSettingsEntry {
-  /** Where it is kept: {@link labSettingId} for a field's. */
-  id: string;
-  /** The section it is in. */
-  section: LabSettingsSection;
-  /** The setting, as people read it. */
-  label: string;
-  /**
-   * Not applied: as applied, and as it will be. Modified: the lab's default,
-   * and as it is. Both empty when the JSON isn't an object.
-   */
-  from: string;
-  to: string;
+export interface LabSettingsEntry extends LabSettingsDifference {
   /**
    * Takes it back: a change to what is applied; a modified setting to the
    * lab's default, which then waits to be applied — a debug flag at once.
@@ -84,37 +68,7 @@ export interface LabSettingsProblem {
 const DEFAULT_TELEMETRIES: LabTelemetry[] = ['errors', 'performance', 'http'];
 
 const JSON_SECTION = labSettingsSection('json');
-const BROKER_SECTION = labSettingsSection('rum-broker');
 const MONITOR_SECTION = labSettingsSection('app-monitor');
-const DEBUG_SECTION = labSettingsSection('debug-flags');
-
-/** How the lab starts with no options in the address. */
-const START_DEFAULTS = startOf(labOptions(''));
-
-/** Each overlay section's settings with no overlay: the lab's own, over the library's defaults. */
-const OVERLAY_DEFAULTS: Record<string, Record<string, unknown>> = {
-  identity: {
-    eventNamespace: UWT_DEFAULT_TELEMETRY_CONFIG.eventNamespace,
-    ...LAB_DEFAULTS.identity
-  },
-  scenarios: {
-    ...UWT_DEFAULT_TELEMETRY_CONFIG.scenario,
-    ...LAB_DEFAULTS.scenarios
-  },
-  logging: { ...UWT_DEFAULT_TELEMETRY_CONFIG.logs, ...LAB_DEFAULTS.logging },
-  bi: { ...UWT_DEFAULT_TELEMETRY_CONFIG.bi, ...LAB_DEFAULTS.bi },
-  redaction: {
-    ...UWT_DEFAULT_TELEMETRY_CONFIG.redact,
-    ...LAB_DEFAULTS.redaction
-  },
-  inspector: {
-    maxEventsPerSection: UWT_DEFAULT_INSPECTOR_CONFIG.maxEventsPerSection,
-    maxPayloadCharsInView: UWT_DEFAULT_INSPECTOR_CONFIG.maxPayloadCharsInView,
-    captureBeforeOpen: UWT_DEFAULT_INSPECTOR_CONFIG.captureBeforeOpen,
-    shortcuts: UWT_DEFAULT_INSPECTOR_SHORTCUTS
-  },
-  lab: { logBatching: false }
-};
 
 /**
  * What Settings will apply, edited in any of its sections: how the lab
@@ -199,7 +153,8 @@ export class LabSettingsDraft {
       : [])
   ]);
 
-  readonly debug = signal(this.readDebug());
+  private readonly settings = inject(LabModifiedSettings);
+  readonly debug = this.settings.debug.asReadonly();
 
   /** What applying would change, in the order of the sections. */
   readonly changes = computed(() =>
@@ -212,12 +167,10 @@ export class LabSettingsDraft {
 
   /** What this load runs with otherwise than the lab's defaults. */
   readonly modified = computed(() =>
-    bySection([
-      ...this.startModified(),
-      ...this.overlayModified(),
-      ...this.brokerModified(),
-      ...this.debugModified()
-    ])
+    this.settings.list().map((setting) => ({
+      ...setting,
+      revert: () => this.toDefault(setting.id)
+    }))
   );
 
   /** The changes not applied, by their setting's id. */
@@ -395,28 +348,17 @@ export class LabSettingsDraft {
     } catch {
       // Storage blocked: the flags stay as they were.
     }
-    this.debug.set(this.readDebug());
+    this.settings.readDebug();
   }
 
   private startChanges(): LabSettingsEntry[] {
     const start = this.start();
     return startKeys()
       .filter((key) => start[key] !== this.options[key])
-      .map((key) =>
-        this.startEntry(key, this.options[key], start[key], () =>
-          this.setStart(key, this.options[key])
-        )
-      );
-  }
-
-  private startModified(): LabSettingsEntry[] {
-    return startKeys()
-      .filter((key) => this.options[key] !== START_DEFAULTS[key])
-      .map((key) =>
-        this.startEntry(key, START_DEFAULTS[key], this.options[key], () =>
-          this.setStart(key, START_DEFAULTS[key])
-        )
-      );
+      .map((key) => ({
+        ...startEntry(key, this.options[key], start[key]),
+        revert: () => this.setStart(key, this.options[key])
+      }));
   }
 
   /**
@@ -460,44 +402,15 @@ export class LabSettingsDraft {
         ) {
           continue;
         }
-        entries.push(
-          this.overlayEntry(
+        entries.push({
+          ...overlayEntry(
             name,
             key,
             was,
-            after[key] ?? own(OVERLAY_DEFAULTS, name)?.[key],
-            () => this.putOverlay(name, key, before[key])
-          )
-        );
-      }
-    }
-    return entries;
-  }
-
-  /** The overlay's settings this load runs with otherwise than the lab's defaults. */
-  private overlayModified(): LabSettingsEntry[] {
-    const entries: LabSettingsEntry[] = [];
-    for (const [name, settings] of Object.entries(this.applied)) {
-      const defaults = own(OVERLAY_DEFAULTS, name);
-      if (!defaults || !isObject(settings)) {
-        entries.push({
-          id: name,
-          section: JSON_SECTION,
-          label: name,
-          from: show(undefined),
-          to: show(settings),
-          revert: () => this.putOverlaySection(name, undefined)
+            after[key] ?? own(OVERLAY_DEFAULTS, name)?.[key]
+          ),
+          revert: () => this.putOverlay(name, key, before[key])
         });
-        continue;
-      }
-      for (const [key, value] of Object.entries(settings)) {
-        if (!same(value, defaults[key])) {
-          entries.push(
-            this.overlayEntry(name, key, defaults[key], value, () =>
-              this.putOverlay(name, key, undefined)
-            )
-          );
-        }
       }
     }
     return entries;
@@ -508,15 +421,17 @@ export class LabSettingsDraft {
     const entries: LabSettingsEntry[] = [];
     const mode = this.wire.brokerMode();
     if (this.mode() !== mode) {
-      entries.push(modeEntry(mode, this.mode(), () => this.mode.set(mode)));
+      entries.push({
+        ...modeEntry(mode, this.mode()),
+        revert: () => this.mode.set(mode)
+      });
     }
     const telemetries = this.wire.telemetries();
     if (!same(this.telemetries(), telemetries)) {
-      entries.push(
-        telemetriesEntry(telemetries, this.telemetries(), () =>
-          this.telemetries.set(telemetries)
-        )
-      );
+      entries.push({
+        ...telemetriesEntry(telemetries, this.telemetries()),
+        revert: () => this.telemetries.set(telemetries)
+      });
     }
     const draft = this.brokerObject();
     if (!draft) {
@@ -539,87 +454,46 @@ export class LabSettingsDraft {
       ) {
         continue;
       }
-      entries.push(
-        brokerEntry(key, was, draft[key] ?? field?.default, () =>
-          this.putBroker(key, applied[key])
-        )
-      );
+      entries.push({
+        ...brokerEntry(key, was, draft[key] ?? field?.default),
+        revert: () => this.putBroker(key, applied[key])
+      });
     }
     return entries;
   }
 
-  /** The broker's answer, as the server has it, otherwise than by default. */
-  private brokerModified(): LabSettingsEntry[] {
-    const entries: LabSettingsEntry[] = [];
-    const mode = this.wire.brokerMode();
-    if (mode !== 'ok') {
-      entries.push(modeEntry('ok', mode, () => this.mode.set('ok')));
+  /** Puts a modified setting back to the lab's default, by its id. */
+  private toDefault(id: string): void {
+    const [section, ...rest] = id.split('.');
+    const key = rest.join('.');
+    if (!key) {
+      // A section the lab doesn't take, or one that isn't an object.
+      this.putOverlaySection(section, undefined);
+      return;
     }
-    const telemetries = this.wire.telemetries();
-    if (telemetries !== null) {
-      entries.push(
-        telemetriesEntry(null, telemetries, () => this.telemetries.set(null))
-      );
-    }
-    for (const [key, value] of Object.entries(this.wire.brokerConfig())) {
-      const field = LAB_SETTINGS_BY_ID.get(`broker.${key}`)?.field;
-      if (!field || !same(value, field.default)) {
-        entries.push(
-          brokerEntry(key, field?.default, value, () =>
-            this.putBroker(key, undefined)
-          )
+    switch (section) {
+      case 'start':
+        this.setStart(
+          key as keyof LabStart,
+          START_DEFAULTS[key as keyof LabStart]
         );
-      }
+        return;
+      case 'rum':
+        if (key === 'mode') {
+          this.mode.set('ok');
+        } else {
+          this.telemetries.set(null);
+        }
+        return;
+      case 'broker':
+        this.putBroker(key, undefined);
+        return;
+      case 'debug':
+        this.setDebug(key as LabDebugFlag, false);
+        return;
+      default:
+        this.putOverlay(section, key, undefined);
     }
-    return entries;
-  }
-
-  /** The debug flags that are on: off by default, and back off at once. */
-  private debugModified(): LabSettingsEntry[] {
-    const debug = this.debug();
-    return LAB_DEBUG_FLAGS.filter((flag) => debug[flag]).map((flag) => ({
-      id: `debug.${flag}`,
-      section: DEBUG_SECTION,
-      label: flag,
-      from: 'off',
-      to: 'on',
-      revert: () => this.setDebug(flag, false)
-    }));
-  }
-
-  private startEntry(
-    key: keyof LabStart,
-    from: unknown,
-    to: unknown,
-    revert: () => void
-  ): LabSettingsEntry {
-    const { field, section } = LAB_SETTINGS_BY_ID.get(`start.${key}`)!;
-    return {
-      id: labSettingId(field),
-      section,
-      label: field.label,
-      from: show(from, field),
-      to: show(to, field),
-      revert
-    };
-  }
-
-  private overlayEntry(
-    name: string,
-    key: string,
-    from: unknown,
-    to: unknown,
-    revert: () => void
-  ): LabSettingsEntry {
-    const found = LAB_SETTINGS_BY_ID.get(`${name}.${key}`);
-    return {
-      id: `${name}.${key}`,
-      section: found?.section ?? JSON_SECTION,
-      label: found?.field.label ?? `${name}.${key}`,
-      from: show(from, found?.field),
-      to: show(to, found?.field),
-      revert
-    };
   }
 
   private setStart(key: keyof LabStart, value: unknown): void {
@@ -686,79 +560,6 @@ export class LabSettingsDraft {
   ): void {
     this.window.location.assign(`${path}${labSearch({ ...start, config })}`);
   }
-
-  /** As the library reads them: a list of logger names is not "on". */
-  private readDebug(): Record<LabDebugFlag, boolean> {
-    return {
-      debugScenario: uwtIsDebugEnabled('debugScenario'),
-      debugBI: uwtIsDebugEnabled('debugBI'),
-      debugLogger: uwtIsDebugEnabled('debugLogger')
-    };
-  }
-}
-
-function startOf({
-  destination,
-  telemetry,
-  channel,
-  inspector
-}: LabOptions): LabStart {
-  return { destination, telemetry, channel, inspector };
-}
-
-function startKeys(): (keyof LabStart)[] {
-  return Object.keys(START_DEFAULTS) as (keyof LabStart)[];
-}
-
-function modeEntry(
-  from: LabBrokerMode,
-  to: LabBrokerMode,
-  revert: () => void
-): LabSettingsEntry {
-  return {
-    id: 'rum.mode',
-    section: BROKER_SECTION,
-    label: 'Answer /rum/init with',
-    from,
-    to,
-    revert
-  };
-}
-
-function telemetriesEntry(
-  from: readonly LabTelemetry[] | null,
-  to: readonly LabTelemetry[] | null,
-  revert: () => void
-): LabSettingsEntry {
-  const text = (telemetries: readonly LabTelemetry[] | null) =>
-    telemetries === null
-      ? "the library's default"
-      : labTelemetriesLabel(telemetries);
-  return {
-    id: 'rum.telemetries',
-    section: BROKER_SECTION,
-    label: 'Telemetries',
-    from: text(from),
-    to: text(to),
-    revert
-  };
-}
-
-function brokerEntry(
-  key: string,
-  from: unknown,
-  to: unknown,
-  revert: () => void
-): LabSettingsEntry {
-  const field = LAB_SETTINGS_BY_ID.get(`broker.${key}`)?.field;
-  return {
-    id: `broker.${key}`,
-    section: MONITOR_SECTION,
-    label: field?.label ?? key,
-    from: show(from, field),
-    to: show(to, field),
-    revert
-  };
 }
 
 function notAnObject(
@@ -776,19 +577,6 @@ function notAnObject(
   };
 }
 
-/** In the order of the sections, and of the settings within each. */
-function bySection(entries: LabSettingsEntry[]): LabSettingsEntry[] {
-  return entries.sort(
-    (a, b) =>
-      LAB_SETTINGS_SECTIONS.indexOf(a.section) -
-      LAB_SETTINGS_SECTIONS.indexOf(b.section)
-  );
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-
 /** One setting of an overlay: `undefined` where it isn't set, or the overlay isn't an object. */
 function settingIn(
   overlay: Record<string, unknown> | undefined,
@@ -797,11 +585,6 @@ function settingIn(
 ): unknown {
   const settings = overlay?.[section];
   return isObject(settings) ? settings[key] : undefined;
-}
-
-/** An object's own property: what every object inherits, `toString`, is none. */
-function own<T>(object: Record<string, T>, key: string): T | undefined {
-  return Object.hasOwn(object, key) ? object[key] : undefined;
 }
 
 function without(
@@ -815,66 +598,6 @@ function without(
 /** The keys of either object, once each. */
 function keysOf(a: object, b: object): string[] {
   return [...new Set([...Object.keys(a), ...Object.keys(b)])];
-}
-
-/**
- * Whether two settings are the same, as the JSON would have them: a pattern
- * as its source, a transform as its name, an object's keys in any order.
- */
-function same(a: unknown, b: unknown): boolean {
-  return comparable(a) === comparable(b);
-}
-
-function comparable(value: unknown): string {
-  return (
-    JSON.stringify(value, (_key, v: unknown) =>
-      v instanceof RegExp
-        ? v.source
-        : typeof v === 'function'
-          ? v.name
-          : isObject(v)
-            ? Object.fromEntries(
-                Object.keys(v)
-                  .sort()
-                  .map((key) => [key, v[key]])
-              )
-            : v
-    ) ?? 'undefined'
-  );
-}
-
-/** A setting's value as the lists show it. */
-function show(value: unknown, field?: LabField): string {
-  if (value === undefined) {
-    return 'not set';
-  }
-  if (field?.kind === 'shortcuts' && Array.isArray(value)) {
-    return (
-      value
-        .map((shortcut: LabShortcut) => labDescribeShortcut(shortcut))
-        .join(', ') || 'none'
-    );
-  }
-  if (typeof value === 'boolean') {
-    return value ? 'on' : 'off';
-  }
-  if (value instanceof RegExp) {
-    return value.source;
-  }
-  if (typeof value === 'function') {
-    return value.name;
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => show(item)).join(', ') || 'none';
-  }
-  if (isObject(value)) {
-    return (
-      Object.entries(value)
-        .map(([key, item]) => `${key}: ${show(item)}`)
-        .join(', ') || 'none'
-    );
-  }
-  return value === '' ? 'empty' : String(value);
 }
 
 /** RegExps and functions, readable in JSON. */

@@ -1,6 +1,7 @@
 import {
   applyAndReload,
   expect,
+  expectChanged,
   LogRecord,
   named,
   navigate,
@@ -171,7 +172,7 @@ test('opened from an Explore page, Settings keeps Explore around it, and leads b
   await expect(nav.locator('.lab-area__option--current')).toHaveText('Explore');
   await expect(nav.locator('li a[aria-current="page"]')).toHaveText('Usage');
   // The Workbench's own, as before Settings opened.
-  await expect(page.locator('.lab-chips, .lab-status')).toHaveCount(0);
+  await expect(page.locator('.lab-status')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Back to Feature usage' }).click();
   await expect(page).toHaveURL(/\/explore\/feature-usage\?destination=noop$/);
@@ -597,7 +598,7 @@ test("JSON that isn't an object: its controls say why they're off, and Apply's b
   await expect(page.getByRole('main').locator('h1').first()).toHaveText(
     'Configuration as JSON'
   );
-  await expect(page.locator('.lab-header')).not.toContainText('config:');
+  await expect(page.locator('.lab-changed')).toHaveCount(0);
 });
 
 test('on a narrow screen, the sections of Settings fold into a picker', async ({
@@ -656,7 +657,7 @@ test("a setting other than the lab's default is marked, with its default and a R
 
   await field.getByRole('button', { name: /^Reset/ }).click();
   await applyAndReload(page);
-  await expect(page.locator('.lab-header')).not.toContainText('config:');
+  await expect(page.locator('.lab-changed')).toHaveCount(0);
   await expect(
     page.locator('.lab-field', { hasText: 'BI dedup window' })
   ).not.toContainText('Modified');
@@ -747,29 +748,6 @@ test("the mock broker's answer, other than its default, is marked in its section
   await expect(
     page.locator('.lab-field', { hasText: 'Session sample rate' })
   ).toContainText('Lab default: 1');
-});
-
-test("the header's chips lead to their settings", async ({ page }) => {
-  await openLab(page, 'bi', { bi: { dedupWindowMs: 0 } });
-  const header = page.locator('.lab-header');
-  const title = page.getByRole('main').locator('h1').first();
-  await header.getByRole('link', { name: 'destination: rum' }).click();
-  await expect(page).toHaveURL(
-    /\/settings\/delivery\?bi\.dedupWindowMs=0#start\.destination$/
-  );
-  await expect(title).toHaveText('Delivery');
-  await header.getByRole('link', { name: 'broker: ok' }).click();
-  await expect(title).toHaveText('RUM broker');
-  await header.getByRole('link', { name: 'config: custom' }).click();
-  await expect(title).toHaveText('Overview');
-
-  // Folded behind Run settings, they lead there too, and fold away.
-  await page.setViewportSize({ width: 1024, height: 768 });
-  await header.getByText('Run settings').click();
-  const panel = header.locator('.lab-run-settings__panel');
-  await panel.getByRole('link', { name: 'telemetry: on' }).click();
-  await expect(title).toHaveText('Delivery');
-  await expect(panel).toBeHidden();
 });
 
 test('each setting says what it does, as the documentation of what it sets has it', async ({
@@ -875,20 +853,20 @@ test('Settings applies an overlay, shows it in effect, and goes back', async ({
   page
 }) => {
   await openLab(page, 'settings/json');
-  const header = page.locator('.lab-header');
-  await expect(header).not.toContainText('config:');
+  const changed = page.locator('.lab-changed');
+  await expect(changed).toHaveCount(0);
 
   await page
     .getByRole('textbox', { name: 'Settings (JSON)' })
     .fill('{ "bi": { "dedupWindowMs": 0 } }');
   await applyAndReload(page);
-  await expect(header).toContainText('config: custom');
+  await expect(changed).toHaveText(/settings:\s+1\s*$/);
   await expect(await effective(page)).toContainText('"dedupWindowMs": 0');
 
   await settingsSection(page, 'Overview');
   await press(page, "Reset all to the lab's defaults");
   await applyAndReload(page);
-  await expect(header).not.toContainText('config:');
+  await expect(changed).toHaveCount(0);
   await expect(await effective(page)).toContainText('"dedupWindowMs": 400');
 });
 
@@ -953,7 +931,7 @@ test('Settings checks the overlay against the library: no unknown setting, no wr
   await press(page, 'Apply and reload');
   await expect(settings).toContainText(`"toString" isn't a section`);
   // Never applied.
-  await expect(page.locator('.lab-header')).not.toContainText('config:');
+  await expect(page.locator('.lab-changed')).toHaveCount(0);
 });
 
 test('Settings checks types against the library, not a wrong value in effect', async ({
@@ -1237,10 +1215,12 @@ test('Settings sets the startup options, and applying them reloads with them', a
   expect(params.get('channel')).toBe('shared');
   expect(params.get('inspector')).toBe('noshortcut');
   expect(params.get('telemetry')).toBe('off');
-  const header = page.locator('.lab-header');
-  await expect(header).toContainText('destination: noop');
-  await expect(header).toContainText('telemetry: off');
-  await expect(header).toContainText('channel: shared');
+  await expectChanged(page, [
+    'Destination: noop',
+    'Telemetry: off',
+    'Broadcast channel: shared',
+    'Availability: noshortcut'
+  ]);
 });
 
 test("every area's settings are controls in its section, and apply together as set", async ({
@@ -1654,7 +1634,6 @@ test('in-app links keep the startup options, and so does applying an overlay', a
   expect(new URL(page.url()).searchParams.get('destination')).toBe('noop');
   await press(page, 'Apply and reload');
 
-  await expect(page.locator('.lab-header')).toContainText('config: custom');
-  await expect(page.locator('.lab-header')).toContainText('destination: noop');
+  await expect(page.locator('.lab-changed')).toHaveText(/settings:\s+2\s*$/);
   expect(new URL(page.url()).searchParams.get('destination')).toBe('noop');
 });

@@ -1,4 +1,4 @@
-import { expect, navigate, openLab, press, test } from './lab';
+import { expect, expectChanged, navigate, openLab, press, test } from './lab';
 
 test('a custom destination is started once, given every event classified, and RUM never loads', async ({
   page,
@@ -11,9 +11,7 @@ test('a custom destination is started once, given every event classified, and RU
     }
   });
   await openLab(page, 'bi?destination=custom');
-  await expect(page.locator('.lab-header')).toContainText(
-    'destination: custom'
-  );
+  await expectChanged(page, ['Destination: custom']);
 
   await press(page, 'Track a click');
   await navigate(page, 'Scenarios');

@@ -1,4 +1,12 @@
-import { expect, named, openLab, press, test, watchErrors } from './lab';
+import {
+  expect,
+  expectChanged,
+  named,
+  openLab,
+  press,
+  test,
+  watchErrors
+} from './lab';
 
 test("on a shared channel, one tab's host leads for every tab, and another takes over when it closes", async ({
   context,
@@ -23,7 +31,7 @@ test("on a shared channel, one tab's host leads for every tab, and another takes
     await expect(tab.locator('uwt-inspector')).toBeVisible();
   }
   const [first, second] = tabs;
-  await expect(first.locator('.lab-header')).toContainText('channel: shared');
+  await expectChanged(first, ['Broadcast channel: shared']);
 
   // The second tab's fragment is heard by the first tab's host, the leader.
   await press(second.locator('web-fragment'), 'Track a BI event');

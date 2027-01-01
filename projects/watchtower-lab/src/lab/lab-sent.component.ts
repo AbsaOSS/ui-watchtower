@@ -10,7 +10,7 @@ import { LabActivity } from './lab-activity.service';
 import { LabOffComponent } from './lab-off.component';
 import { LAB_OPTIONS, LabFeature, labOff } from './lab-options';
 import { LabRumCredentialsProvider } from './lab-rum-credentials.provider';
-import { LabSettingLinkComponent } from './lab-setting-link.component';
+import { LabStoppedComponent } from './lab-stopped.component';
 import { LAB_USER_NAMES } from './lab-users';
 import { labArrivals, LabWire } from './lab-wire.service';
 
@@ -150,18 +150,15 @@ function card(
  */
 @Component({
   selector: 'lab-sent',
-  imports: [LabOffComponent, LabSettingLinkComponent],
+  imports: [LabOffComponent, LabStoppedComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'lab-sent' },
   template: `
     <h2>What was sent</h2>
     <p>Newest first. Open one to see the raw JSON.</p>
     <lab-off [of]="features()" />
-    @if (stopped(); as why) {
-      <p>
-        {{ why.text }}
-        <lab-setting-link [setting]="why.setting" />
-      </p>
+    @if (toRum()) {
+      <lab-stopped />
     }
     @if (cards().length === 0) {
       @if (!allOff()) {
@@ -228,28 +225,10 @@ export class LabSentComponent {
       labOff(this.options, this.features()).length === this.features().length
   );
 
-  /**
-   * Why nothing handed over goes further in this run, and the setting for it.
-   * Logs don't go this way: they have a backend of their own.
-   */
-  protected readonly stopped = computed(() => {
-    if (this.features().every((feature) => feature === 'logging')) {
-      return null;
-    }
-    if (this.destination === 'noop') {
-      return {
-        text: 'The destination is noop, which sends nothing.',
-        setting: 'start.destination'
-      };
-    }
-    // How the mock broker answered this page load.
-    const mode = this.startup()?.mode;
-    return mode === 'null' || mode === 'invalid'
-      ? { text: 'RUM is off for this page load.', setting: 'rum.mode' }
-      : mode === 'fail'
-        ? { text: "RUM hasn't started: its broker fails.", setting: 'rum.mode' }
-        : null;
-  });
+  /** Whether any of it goes to RUM: logs have a backend of their own. */
+  protected readonly toRum = computed(() =>
+    this.features().some((feature) => feature !== 'logging')
+  );
 
   private readonly arrived = computed(() =>
     labArrivals(this.wire.rum(), this.wire.custom(), this.wire.logs())

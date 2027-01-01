@@ -1,13 +1,29 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
-  inject
+  ElementRef,
+  inject,
+  Injector,
+  viewChild
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CpsButtonComponent } from 'cps-ui-kit';
+import { filter } from 'rxjs';
+import {
+  modeEntry,
+  telemetriesEntry
+} from '../../lab/lab-modified-settings.service';
+import { LabRumCredentialsProvider } from '../../lab/lab-rum-credentials.provider';
 import { LabSettingsDraft } from '../../lab/lab-settings-draft.service';
 import { LAB_SETTINGS_APPLIES } from '../../lab/lab-settings-fields';
+import {
+  LabBrokerMode,
+  LabTelemetry,
+  LabWire
+} from '../../lab/lab-wire.service';
 
 /**
  * Settings' first page: what is waiting to be applied, and what this load
@@ -59,8 +75,14 @@ import { LAB_SETTINGS_APPLIES } from '../../lab/lab-settings-fields';
         }
       </div>
 
-      <div class="lab-card">
-        <h2>Different from the lab's defaults</h2>
+      <div #modified class="lab-card">
+        <h2 tabindex="-1">Different from the lab's defaults</h2>
+        @for (answer of answers(); track answer.id) {
+          <p>
+            {{ answer.section.label }} › {{ answer.label }}: this load runs with
+            {{ answer.from }}, the next one with {{ answer.to }}.
+          </p>
+        }
         @if (draft.modified().length) {
           <p>
             Reset puts one back, Reset all every one, to apply with the rest; a
@@ -98,7 +120,7 @@ import { LAB_SETTINGS_APPLIES } from '../../lab/lab-settings-fields';
               type="outlined"
               (clicked)="draft.resetAll()" />
           </div>
-        } @else {
+        } @else if (!answers().length) {
           <p>Nothing: this load runs as the lab does by default.</p>
         }
       </div>
@@ -107,6 +129,27 @@ import { LAB_SETTINGS_APPLIES } from '../../lab/lab-settings-fields';
 })
 export class SettingsOverviewPage {
   protected readonly draft = inject(LabSettingsDraft);
+  private readonly wire = inject(LabWire);
+  private readonly startup = inject(LabRumCredentialsProvider).startup;
+  private readonly modified =
+    viewChild.required<ElementRef<HTMLElement>>('modified');
+
+  /**
+   * What the mock broker answered this load, where it has been set otherwise
+   * since: in another tab, or by a reset. The list below has the new answer.
+   */
+  protected readonly answers = computed(() => {
+    const startup = this.startup();
+    return startup && this.wire.polled()
+      ? [
+          modeEntry(startup.mode as LabBrokerMode, this.wire.brokerMode()),
+          telemetriesEntry(
+            startup.telemetries as readonly LabTelemetry[] | null,
+            this.wire.telemetries()
+          )
+        ].filter(({ from, to }) => from !== to)
+      : [];
+  });
 
   protected readonly modifiedByPlace = computed(() =>
     Object.entries(LAB_SETTINGS_APPLIES)
@@ -119,4 +162,22 @@ export class SettingsOverviewPage {
       }))
       .filter((place) => place.settings.length > 0)
   );
+
+  constructor() {
+    const injector = inject(Injector);
+    // Opened from the header's Changed settings, which asks for this list.
+    inject(ActivatedRoute)
+      .fragment.pipe(
+        filter((fragment) => fragment === 'modified'),
+        takeUntilDestroyed()
+      )
+      .subscribe(() => afterNextRender(() => this.reveal(), { injector }));
+  }
+
+  /** Brings the list of what differs into view, its title into focus. */
+  private reveal(): void {
+    const card = this.modified().nativeElement;
+    card.scrollIntoView({ block: 'start' });
+    card.querySelector('h2')?.focus({ preventScroll: true });
+  }
 }

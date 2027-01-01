@@ -1,4 +1,4 @@
-import { expect, openLab, Page, press, test } from './lab';
+import { expect, expectChanged, openLab, Page, press, test } from './lab';
 
 /** Records every request this page makes to the RUM broker or dataplane. */
 function rumRequests(page: Page): string[] {
@@ -22,7 +22,7 @@ test('?telemetry=off: no RUM requests at all, and the header says so', async ({
   await page.waitForTimeout(3000);
 
   expect(seen).toEqual([]);
-  await expect(page.locator('.lab-header')).toContainText('telemetry: off');
+  await expectChanged(page, ['Telemetry: off']);
 });
 
 test('?destination=noop: no RUM requests; the Event Inspector still shows events', async ({

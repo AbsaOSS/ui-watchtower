@@ -1,5 +1,6 @@
 import {
   expect,
+  expectChanged,
   openLab,
   press,
   RumEvent,
@@ -22,13 +23,14 @@ const types = (events: RumEvent[]) =>
 const cases: {
   name: string;
   telemetries: Telemetry[] | null;
-  chip: string;
+  /** As the header names it, a long list cut short. */
+  changed: string[];
   expected: (types: string[]) => void;
 }[] = [
   {
     name: "the library's default",
     telemetries: null,
-    chip: 'default',
+    changed: [],
     expected: (t) => {
       expect(t).toEqual(
         expect.arrayContaining([
@@ -43,7 +45,7 @@ const cases: {
   {
     name: 'none',
     telemetries: [],
-    chip: 'none',
+    changed: ['Telemetries: none'],
     // Only RUM's session start and page views: without 'errors', RUM rejects
     // the mirrored error, so no error event is sent either.
     expected: (t) =>
@@ -54,13 +56,13 @@ const cases: {
   {
     name: 'all five',
     telemetries: ALL,
-    chip: ALL.join(', '),
+    changed: ['Telemetries: errors, performance, interaction, http, …'],
     expected: (t) =>
       expect(t).toEqual(expect.arrayContaining(['dom_event', 'rrweb_event']))
   }
 ];
 
-for (const { name, telemetries, chip, expected } of cases) {
+for (const { name, telemetries, changed, expected } of cases) {
   test(`RUM telemetries, ${name}: as set, quiet while idle, errors mirrored only with 'errors'`, async ({
     page,
     backend
@@ -68,9 +70,7 @@ for (const { name, telemetries, chip, expected } of cases) {
     await backend.setTelemetries(telemetries);
     await openLab(page, 'logging');
     const session = await sessionStarted(page);
-    await expect(page.locator('.lab-header')).toContainText(
-      `rum telemetries: ${chip}`
-    );
+    await expectChanged(page, changed);
     const mine = async () =>
       (await backend.rum()).filter((e) => e.user.sessionId === session);
 
@@ -119,9 +119,7 @@ test('Settings switches between the default and a list to edit, set on Apply', a
   await useDefault.click();
   await expect(telemetriesList).toBeVisible();
   await press(page, 'Apply and reload');
-  await expect(page.locator('.lab-header')).toContainText(
-    'rum telemetries: errors, performance, http'
-  );
+  await expectChanged(page, ['Telemetries: errors, performance, http']);
   expect((await backend.state()).telemetries).toEqual([
     'errors',
     'performance',
@@ -131,8 +129,6 @@ test('Settings switches between the default and a list to edit, set on Apply', a
   await useDefault.click();
   await expect(telemetriesList).toHaveCount(0);
   await press(page, 'Apply and reload');
-  await expect(page.locator('.lab-header')).toContainText(
-    'rum telemetries: default'
-  );
+  await expectChanged(page, []);
   expect((await backend.state()).telemetries).toBeNull();
 });

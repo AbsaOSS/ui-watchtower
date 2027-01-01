@@ -1,4 +1,4 @@
-import { expect, Locator, openLab, press, sessionStarted, test } from './lab';
+import { expect, openLab, press, sessionStarted, test } from './lab';
 
 const PAGES = [
   'scenarios',
@@ -79,19 +79,12 @@ test('an error is ticked once it arrives, not for an earlier one with the same m
   await expect(error).not.toContainText('✓ received');
 });
 
-test('a narrower header folds its chips behind Run settings', async ({
-  page
-}) => {
-  await page.setViewportSize({ width: 1024, height: 768 });
-  await openLab(page, 'bi');
+test('the header is the same in both areas', async ({ page }) => {
   const header = page.locator('.lab-header');
-  const panel = header.locator('.lab-run-settings__panel');
-  await expect(header.locator('.lab-chips')).toBeHidden();
-  await expect(panel).toBeHidden();
-
-  await header.getByText('Run settings').click();
-  await expect(panel).toBeVisible();
-  await expect(panel).toContainText('broker: ok');
+  await openLab(page, 'bi?destination=noop');
+  const workbench = await header.innerText();
+  await openLab(page, 'explore?destination=noop');
+  expect(await header.innerText()).toBe(workbench);
 });
 
 test("the header's logo and name lead to Explore's Home, from either area, keeping the run's options", async ({
@@ -178,36 +171,16 @@ test('Escape folds the nav without taking focus from a field elsewhere', async (
   await expect(field).toBeFocused();
 });
 
-test('on the narrowest phone, the header and Run settings stay on the screen', async ({
-  page,
-  backend
-}) => {
-  await backend.setTelemetries([
-    'errors',
-    'performance',
-    'interaction',
-    'http'
-  ]);
-  await page.setViewportSize({ width: 320, height: 700 });
-  await openLab(page, 'bi');
-  const right = async (locator: Locator) => {
-    const box = (await locator.boundingBox())!;
-    return box.x + box.width;
-  };
-
-  expect(await right(page.locator('.lab-header-button'))).toBeLessThanOrEqual(
-    320
-  );
-  await page.locator('.lab-run-settings > summary').click();
-  expect(
-    await right(page.locator('.lab-run-settings__panel'))
-  ).toBeLessThanOrEqual(320);
-});
-
 test('the header fits its width, from a phone up, in both areas', async ({
   page
 }) => {
-  for (const path of ['explore', 'bi']) {
+  // At its widest: more than ten changed settings, the Event Inspector's too.
+  const many =
+    '?destination=noop&telemetry=off&channel=shared&inspector=off' +
+    '&scenarios.enabled=false&scenarios.maxSteps=1&bi.enabled=false' +
+    '&bi.dedupWindowMs=0&logging.enabled=false&logging.minLevel=warn' +
+    '&redaction.maxKeys=1&redaction.maxStringLength=10';
+  for (const path of ['explore', 'bi', `explore${many}`, `bi${many}`]) {
     await openLab(page, path);
     for (const width of [320, 360, 390, 480, 540, 600, 660, 700, 800, 1200]) {
       await page.setViewportSize({ width, height: 800 });

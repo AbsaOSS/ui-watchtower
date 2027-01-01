@@ -13,6 +13,7 @@ import {
 } from '@absaoss-cps/ngx-ui-watchtower';
 import { LabOffComponent } from './lab-off.component';
 import { LabSettingLinkComponent } from './lab-setting-link.component';
+import { LabStoppedComponent } from './lab-stopped.component';
 import { labArrivals, LabWire } from './lab-wire.service';
 
 /** How many of the page's latest events are listed. */
@@ -59,7 +60,7 @@ function nameOf(event: UwtTelemetryObservedEvent): string {
  */
 @Component({
   selector: 'lab-results',
-  imports: [LabOffComponent, LabSettingLinkComponent],
+  imports: [LabOffComponent, LabSettingLinkComponent, LabStoppedComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'lab-results' },
   template: `
@@ -67,6 +68,7 @@ function nameOf(event: UwtTelemetryObservedEvent): string {
     <ng-content />
     <h3>Sent from this page</h3>
     <lab-off />
+    <lab-stopped />
     @if (items().length === 0) {
       <p>Nothing yet.</p>
     } @else {

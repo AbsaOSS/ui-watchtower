@@ -154,10 +154,6 @@ export class LabWire {
     equal: sameJson
   });
 
-  readonly telemetriesLabel = computed(() =>
-    labTelemetriesLabel(this.telemetries())
-  );
-
   /** The library's own events, as opposed to RUM's page views and timings. */
   readonly libraryEvents = computed(
     () => this.rum().filter((e) => e.type.startsWith('com.uwt.')).length

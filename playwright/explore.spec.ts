@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, named, openLab, press, test } from './lab';
+import { applyAndReload, expect, named, openLab, press, test } from './lab';
 import type { Page } from './lab';
 
 /** Explore's "What was sent" cards, newest first. */
@@ -31,9 +31,7 @@ test('the area switch leads to the same subject in the other area, without a rel
   const area = page.getByRole('group', { name: 'Lab area' });
   await area.getByRole('link', { name: 'Workbench' }).click();
   await expect(page).toHaveURL(/\/scenarios\?destination=noop$/);
-  await expect(page.locator('.lab-chips, .lab-run-settings')).not.toHaveCount(
-    0
-  );
+  await expect(page.locator('.lab-status')).toBeVisible();
   await area.getByRole('link', { name: 'Explore' }).click();
   await expect(page).toHaveURL(/\/explore\/feature-health\?destination=noop$/);
   await expect(cards(page).first()).toContainText('abandoned');
@@ -389,9 +387,7 @@ test('Feature usage: a double-click is counted once, or twice with the setting o
   await press(page, 'Apply and reload');
   await expect(page).toHaveURL(/[?&]bi\.dedupWindowMs=0$/);
   await expect(page.locator('html[data-lab-ready]')).toHaveCount(1);
-  await expect(page.locator('.lab-run-banner')).toContainText(
-    '1 library setting changed'
-  );
+  await expect(page.locator('.lab-changed')).toHaveText(/settings:\s+1\s*$/);
   await backend.reset();
   await press(page, 'Double-click it');
   await expect(cards(page)).toHaveCount(2);
@@ -458,7 +454,7 @@ test('Feature logs: an error is logged, and its copy sent to RUM', async ({
     .toContain('Saving the order failed');
 });
 
-test('When RUM fails: the app carries on, and the banner leads back to the defaults', async ({
+test('When RUM fails: the app carries on, and the changed settings lead back to the defaults', async ({
   page,
   backend
 }) => {
@@ -469,41 +465,33 @@ test('When RUM fails: the app carries on, and the banner leads back to the defau
     'This load: RUM is switched off',
     { timeout: 15_000 }
   );
-  await expect(page.locator('.lab-run-banner')).toContainText(
-    'RUM broker: null'
-  );
+  const changed = page.locator('.lab-changed');
+  await expect(changed).toHaveText(/settings:\s+1\s*$/);
 
   await press(page, 'Check out');
   await expect(cards(page).first()).toContainText(
     'Handed to RUM, which is off for this page'
   );
 
-  await press(page, 'Reset to defaults');
-  await expect(page.locator('html[data-lab-ready]')).toHaveCount(1);
-  await expect(page.locator('.lab-run-banner')).toHaveCount(0);
+  await changed.click();
+  await expect(page.locator('lab-settings-overview')).toContainText(
+    'ok → null'
+  );
+  await press(page, "Reset all to the lab's defaults");
+  await applyAndReload(page);
+  await expect(changed).toHaveCount(0);
   expect((await backend.state()).brokerMode).toBe('ok');
 });
 
 test('a run off the defaults says so in Explore', async ({ page }) => {
   await openLab(page, 'explore/feature-usage?destination=noop');
-  await expect(page.locator('.lab-run-banner')).toContainText(
-    'destination: noop'
+  await expect(page.locator('.lab-changed')).toHaveText(/settings:\s+1\s*$/);
+  await expect(page.locator('lab-sent')).toContainText(
+    'The destination is noop: nothing reaches RUM.'
   );
   await press(page, 'Change the theme');
   await expect(cards(page).first()).toContainText(
     'Handed to the noop destination, which sends nothing'
-  );
-});
-
-test("Explore's banner names the features that are off, and counts the other settings", async ({
-  page
-}) => {
-  await openLab(page, 'explore/feature-health', {
-    scenarios: { enabled: false, maxSteps: 5 },
-    bi: { enabled: false }
-  });
-  await expect(page.locator('.lab-run-banner')).toContainText(
-    'scenarios off, BI events off, 1 library setting changed.'
   );
 });
 
