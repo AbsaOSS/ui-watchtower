@@ -904,6 +904,19 @@ html.lab-insets {
   }
 }
 
+// An icon, its page's name, and a dot while a scenario runs.
+.lab-nav li a {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+
+  svg {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+
 // The side nav's group headers, and Settings' area headers.
 .lab-nav__group,
 .lab-settings__area {
@@ -1484,7 +1497,6 @@ html.lab-insets {
   display: inline-block;
   width: 0.5rem;
   height: 0.5rem;
-  margin-left: 0.375rem;
   border-radius: 50%;
   background-color: var(--cps-color-calm);
 }

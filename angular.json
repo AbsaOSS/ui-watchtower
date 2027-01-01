@@ -83,6 +83,11 @@
                 "output": "assets"
               },
               {
+                "glob": "lucide.svg",
+                "input": "projects/watchtower-lab/assets",
+                "output": "assets"
+              },
+              {
                 "glob": "logo-mark.svg",
                 "input": "assets/logo",
                 "output": "assets/logo"

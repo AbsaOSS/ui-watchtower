@@ -116,6 +116,31 @@ test("the header's logo and name lead to Explore's Home, from either area, keepi
   await expect(page).toHaveURL(/\/explore\?destination=noop$/);
 });
 
+for (const area of ['explore', 'scenarios']) {
+  test(`each page in the nav has an icon before its name, on one line (/${area})`, async ({
+    page
+  }) => {
+    await openLab(page, area);
+    const links = page.locator('.lab-nav li a');
+    for (const link of await links.all()) {
+      const name = (await link.innerText()).trim();
+      const icon = link.locator('svg');
+      await expect(icon, name).toHaveAttribute('aria-hidden', 'true');
+      // Drawn: a name its file doesn't have leaves an empty box.
+      await expect
+        .poll(
+          () =>
+            icon
+              .locator('use')
+              .evaluate((use: SVGUseElement) => use.getBBox().width),
+          name
+        )
+        .toBeGreaterThan(0);
+      expect((await link.boundingBox())!.height, name).toBeLessThan(50);
+    }
+  });
+}
+
 test('under 900px the nav folds behind a button naming the page', async ({
   page
 }) => {

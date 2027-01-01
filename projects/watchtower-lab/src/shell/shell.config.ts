@@ -68,6 +68,8 @@ export interface LabPage {
   label: string;
   /** Its label under its group's name, when that says the rest. */
   short?: string;
+  /** Before its label in the nav: an id in assets/lucide.svg. */
+  icon: string;
   load: NonNullable<Route['loadComponent']>;
   /** The other area's page on the same subject: where the area switch leads. */
   counterpart: string;
@@ -85,6 +87,7 @@ export const SHELL_PAGES: (LabPage & {
     settings: 'scenarios',
     group: 'Telemetry',
     label: 'Scenarios',
+    icon: 'route',
     load: () => import('./pages/scenarios.page').then((m) => m.ScenariosPage)
   },
   {
@@ -93,6 +96,7 @@ export const SHELL_PAGES: (LabPage & {
     settings: 'bi-events',
     group: 'Telemetry',
     label: 'BI events',
+    icon: 'chart-column',
     load: () => import('./pages/bi.page').then((m) => m.BIPage)
   },
   {
@@ -101,6 +105,7 @@ export const SHELL_PAGES: (LabPage & {
     settings: 'logging',
     group: 'Telemetry',
     label: 'Logging',
+    icon: 'scroll-text',
     load: () => import('./pages/logging.page').then((m) => m.LoggingPage)
   },
   {
@@ -109,6 +114,7 @@ export const SHELL_PAGES: (LabPage & {
     settings: 'app-identity',
     group: 'Common',
     label: 'Identity',
+    icon: 'id-card',
     load: () => import('./pages/identity.page').then((m) => m.IdentityPage)
   },
   {
@@ -117,6 +123,7 @@ export const SHELL_PAGES: (LabPage & {
     settings: 'privacy',
     group: 'Common',
     label: 'Privacy',
+    icon: 'shield-check',
     load: () => import('./pages/privacy.page').then((m) => m.PrivacyPage)
   },
   {
@@ -125,6 +132,7 @@ export const SHELL_PAGES: (LabPage & {
     settings: 'delivery',
     group: 'Common',
     label: 'Lifecycle',
+    icon: 'hourglass',
     load: () => import('./pages/lifecycle.page').then((m) => m.LifecyclePage)
   },
   {
@@ -133,6 +141,7 @@ export const SHELL_PAGES: (LabPage & {
     settings: 'delivery',
     group: 'Embedded apps',
     label: 'Iframe',
+    icon: 'app-window',
     load: () => import('./pages/fragment.page').then((m) => m.FragmentPage)
   },
   {
@@ -141,6 +150,7 @@ export const SHELL_PAGES: (LabPage & {
     settings: 'delivery',
     group: 'Embedded apps',
     label: 'Web Fragment',
+    icon: 'puzzle',
     load: () =>
       import('./pages/web-fragment.page').then((m) => m.WebFragmentPage)
   },
@@ -150,6 +160,7 @@ export const SHELL_PAGES: (LabPage & {
     settings: 'event-inspector',
     group: 'Tools',
     label: 'Event Inspector',
+    icon: 'eye',
     load: () => import('./pages/inspector.page').then((m) => m.InspectorPage)
   },
   {
@@ -158,6 +169,7 @@ export const SHELL_PAGES: (LabPage & {
     settings: 'rum-broker',
     group: 'Tools',
     label: 'On the wire',
+    icon: 'cable',
     load: () => import('./pages/wire.page').then((m) => m.WirePage)
   }
 ];
@@ -175,6 +187,7 @@ export const EXPLORE_PAGES: (LabPage & {
     path: 'explore',
     counterpart: 'scenarios',
     label: 'Home',
+    icon: 'house',
     load: () => import('./explore/home.page').then((m) => m.ExploreHomePage)
   },
   {
@@ -184,6 +197,7 @@ export const EXPLORE_PAGES: (LabPage & {
     group: 'Your features',
     label: 'Feature health',
     short: 'Health',
+    icon: 'heart-pulse',
     question: 'Does it work, and how fast?',
     load: () =>
       import('./explore/feature-health.page').then((m) => m.FeatureHealthPage)
@@ -195,6 +209,7 @@ export const EXPLORE_PAGES: (LabPage & {
     group: 'Your features',
     label: 'Feature usage',
     short: 'Usage',
+    icon: 'chart-column',
     question: 'What do people use, and how often?',
     load: () =>
       import('./explore/feature-use.page').then((m) => m.FeatureUsePage)
@@ -206,6 +221,7 @@ export const EXPLORE_PAGES: (LabPage & {
     group: 'Your features',
     label: 'Feature logs',
     short: 'Logs',
+    icon: 'scroll-text',
     question: 'What happened, and where is it recorded?',
     load: () => import('./explore/logs.page').then((m) => m.LogsPage)
   },
@@ -215,6 +231,7 @@ export const EXPLORE_PAGES: (LabPage & {
     settings: 'privacy',
     group: 'Your app',
     label: 'Personal data',
+    icon: 'shield-check',
     question: 'Does personal data stay out of what is sent?',
     load: () =>
       import('./explore/personal-data.page').then((m) => m.PersonalDataPage)
@@ -225,6 +242,7 @@ export const EXPLORE_PAGES: (LabPage & {
     settings: 'rum-broker',
     group: 'Your app',
     label: 'When RUM fails',
+    icon: 'cloud-off',
     question: 'What happens to the app when RUM is down?',
     load: () => import('./explore/rum-fails.page').then((m) => m.RumFailsPage)
   },
@@ -234,6 +252,7 @@ export const EXPLORE_PAGES: (LabPage & {
     settings: 'delivery',
     group: 'Your app',
     label: 'Apps inside apps',
+    icon: 'picture-in-picture-2',
     question: 'How does an embedded app report through the page around it?',
     load: () => import('./explore/embedded.page').then((m) => m.EmbeddedPage)
   }

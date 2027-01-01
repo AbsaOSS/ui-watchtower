@@ -264,9 +264,12 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
                     [class.active]="start.path === page()?.path"
                     [attr.aria-current]="
                       start.path === page()?.path ? 'page' : null
-                    "
-                    >{{ start.label }}</a
-                  >
+                    ">
+                    <svg aria-hidden="true">
+                      <use [attr.href]="'assets/lucide.svg#' + start.icon" />
+                    </svg>
+                    {{ start.label }}
+                  </a>
                 </li>
               </ul>
             }
@@ -283,8 +286,11 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
                       [class.active]="item.path === page()?.path"
                       [attr.aria-current]="
                         item.path === page()?.path ? 'page' : null
-                      "
-                      >{{ item.short ?? item.label }}
+                      ">
+                      <svg aria-hidden="true">
+                        <use [attr.href]="'assets/lucide.svg#' + item.icon" />
+                      </svg>
+                      {{ item.short ?? item.label }}
                       @if (
                         item.path === 'scenarios' && live.phase() === 'running'
                       ) {
