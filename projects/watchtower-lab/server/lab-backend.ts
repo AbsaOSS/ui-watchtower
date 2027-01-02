@@ -1,8 +1,9 @@
 // The lab's mock backend. It stands in for everything the library talks to,
 // so the real aws-rum-web runs fully offline:
 //
-//   GET  /rum/init              mock RUM broker: app monitor config and fake
-//                               credentials; its mode decides the answer
+//   GET  /rum/init?mode&telemetries&config
+//                               mock RUM broker: app monitor config and fake
+//                               credentials, as the page's settings ask
 //   POST /appmonitors/:id       mock RUM dataplane: keeps every PutRumEvents
 //                               batch, beacons included
 //   POST /api/logs              mock log backend: stores records
@@ -12,8 +13,7 @@
 //                               run step by step: slow or failing, as above
 //   GET  /__lab/rum, /__lab/logs, /__lab/state
 //   GET, POST /__lab/custom     what the lab's custom sink was given
-//   POST /__lab/reset, /__lab/broker-mode, /__lab/telemetries,
-//        /__lab/broker-config                                   test hooks
+//   POST /__lab/reset           empties all of it
 import { Request, Router } from 'express';
 import { promised } from './promised';
 import { gunzipSync } from 'node:zlib';
@@ -22,17 +22,6 @@ import {
   labServerSends
 } from '../src/lab/lab-server-sends';
 
-const BROKER_MODES = [
-  'ok',
-  'null',
-  'fail',
-  'short-expiry',
-  'flaky',
-  'invalid',
-  'null-on-refresh',
-  'no-credentials-on-refresh'
-];
-const TELEMETRIES = ['errors', 'performance', 'interaction', 'http', 'replay'];
 const LEVELS: Record<string, number> = { log: 0, warn: 1, error: 2 };
 
 interface LogRecord {
@@ -58,24 +47,16 @@ interface ReceivedEvent {
   details: unknown;
 }
 
-// `telemetries: null` leaves them out of the broker's answer: the library's
-// default applies. `brokerConfig` is laid over the answer's config, and
-// `brokerCalls` counts `/rum/init` calls since the mode was set.
+// `brokerCalls` counts `/rum/init` calls since the last reset.
 const state: {
-  brokerMode: string;
   brokerCalls: number;
-  brokerConfig: Record<string, unknown>;
-  telemetries: string[] | null;
   batches: number;
   rum: ReceivedEvent[];
   logs: LogRecord[];
   custom: unknown[];
   records: StoredRecord[];
 } = {
-  brokerMode: 'ok',
   brokerCalls: 0,
-  brokerConfig: {},
-  telemetries: null,
   batches: 0,
   rum: [],
   logs: [],
@@ -151,9 +132,12 @@ function parseJson(text: string | undefined): any {
 }
 
 /**
- * What the broker answers, by mode and the page's call — its first, at
- * startup, or a later one, a retry or refresh: `undefined` for an error,
- * `enabled: false` to turn RUM off for the page.
+ * What the broker answers: `undefined` for an error, `enabled: false` to turn
+ * RUM off. The page says how, as a real broker's own setup would: each page
+ * has its own settings, and nothing of them is kept here. `mode` is `ok` or
+ * one of these, `telemetries` names them, and `config` is laid over the app
+ * monitor's. `call` counts a start's calls: its first, then retries and
+ * refreshes.
  *
  * - `flaky`: the first two calls fail, as a broker starting up might
  * - `invalid`: `pagesToExclude` as strings, which JSON makes of patterns
@@ -161,9 +145,10 @@ function parseJson(text: string | undefined): any {
  *   then a refresh answered with `null`, or without credentials
  */
 function broker(req: Request) {
-  const mode = state.brokerMode;
   state.brokerCalls++;
-  // The page counts its own calls: each load starts again at 1.
+  const mode = String(req.query.mode ?? 'ok');
+  const telemetries = parseJson(String(req.query.telemetries));
+  const config = parseJson(String(req.query.config));
   const call = Number(req.query.call) || 1;
   if (mode === 'fail' || (mode === 'flaky' && call <= 2)) {
     return undefined;
@@ -185,7 +170,6 @@ function broker(req: Request) {
       applicationId: '00000000-0000-4000-8000-00000000a1ab',
       applicationVersion: '1.0.0',
       region: 'eu-west-1',
-      endpoint: origin,
       signing: false,
       compressionStrategy: { enabled: false },
       sessionSampleRate: 1,
@@ -203,9 +187,11 @@ function broker(req: Request) {
       // from about:blank, as Playwright opens them.
       cookieAttributes: { secure: false, domain: '', sameSite: 'Lax' },
       // Names only: the lab's credentials provider adds their options.
-      ...(state.telemetries ? { telemetries: state.telemetries } : {}),
+      ...(Array.isArray(telemetries) ? { telemetries } : {}),
       ...(mode === 'invalid' ? { pagesToExclude: ['^/private'] } : {}),
-      ...state.brokerConfig
+      ...(isRecord(config) ? config : {}),
+      // Last: a link carries the config, and must not send RUM elsewhere.
+      endpoint: origin
     },
     // Never used to sign — signing is off — but the sink schedules its
     // refresh from their expiry, which the short-lived modes rely on.
@@ -280,7 +266,7 @@ async function slowly(
 export const labBackend = Router();
 
 // Only the lab's own pages, and the suite, which sends no Origin, change its
-// state: another site's page could otherwise point RUM at its own endpoint.
+// state: not another site's page.
 labBackend.use('/__lab', (req, res, next) => {
   const origin = req.get('origin');
   if (
@@ -295,17 +281,13 @@ labBackend.use('/__lab', (req, res, next) => {
 });
 
 labBackend.get('/rum/init', (req, res) => {
-  // Lab-only: what the broker was set to, for the header to show what this
-  // page load got. A real broker sends nothing like it.
-  const lab = { mode: state.brokerMode, telemetries: state.telemetries };
   const answer = broker(req);
   if (answer) {
-    res.json({ ...answer, lab });
+    res.json(answer);
   } else {
-    res.status(500).json({
-      error: `broker unavailable (lab mode: ${state.brokerMode})`,
-      lab
-    });
+    res
+      .status(500)
+      .json({ error: 'broker unavailable (asked for by the lab)' });
   }
 });
 
@@ -377,11 +359,7 @@ labBackend.get('/__lab/logs', (_req, res) => {
 
 labBackend.get('/__lab/state', (_req, res) => {
   res.json({
-    brokerMode: state.brokerMode,
     brokerCalls: state.brokerCalls,
-    brokerConfig: state.brokerConfig,
-    modes: BROKER_MODES,
-    telemetries: state.telemetries,
     // Asked of the lab's destinations while the server rendered: none.
     serverSends: labServerSends()
   });
@@ -389,6 +367,7 @@ labBackend.get('/__lab/state', (_req, res) => {
 
 labBackend.post('/__lab/reset', (_req, res) => {
   Object.assign(state, {
+    brokerCalls: 0,
     batches: 0,
     rum: [],
     logs: [],
@@ -398,53 +377,6 @@ labBackend.post('/__lab/reset', (_req, res) => {
   labClearServerSends();
   res.status(204).end();
 });
-
-labBackend.post(
-  '/__lab/broker-mode',
-  promised(async (req, res) => {
-    const mode = parseJson(await readBody(req))?.mode;
-    if (!BROKER_MODES.includes(mode)) {
-      res
-        .status(400)
-        .json({ error: `mode must be one of ${BROKER_MODES.join(', ')}` });
-      return;
-    }
-    Object.assign(state, { brokerMode: mode, brokerCalls: 0 });
-    res.json({ brokerMode: mode });
-  })
-);
-
-labBackend.post(
-  '/__lab/telemetries',
-  promised(async (req, res) => {
-    const telemetries = parseJson(await readBody(req))?.telemetries;
-    const valid =
-      telemetries === null ||
-      (Array.isArray(telemetries) &&
-        telemetries.every((t) => TELEMETRIES.includes(t)));
-    if (!valid) {
-      res.status(400).json({
-        error: `telemetries must be null or some of ${TELEMETRIES.join(', ')}`
-      });
-      return;
-    }
-    state.telemetries = telemetries;
-    res.json({ telemetries });
-  })
-);
-
-labBackend.post(
-  '/__lab/broker-config',
-  promised(async (req, res) => {
-    const config = parseJson(await readBody(req))?.config;
-    if (!config || typeof config !== 'object' || Array.isArray(config)) {
-      res.status(400).json({ error: 'config must be an object' });
-      return;
-    }
-    state.brokerConfig = config;
-    res.json({ config });
-  })
-);
 
 labBackend
   .route('/__lab/custom')

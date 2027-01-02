@@ -2,21 +2,20 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  inject,
-  signal
+  inject
 } from '@angular/core';
 import {
-  UWT_REDACT_CONFIG,
   UwtBITelemetryService,
   UwtLoggerService,
   UwtTelemetryObservedEvent,
   uwtScrubString
 } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonComponent, CpsTextareaComponent } from 'cps-ui-kit';
-import { LAB_OPTIONS, labWithSetting } from '../../lab/lab-options';
+import { LabRun } from '../../lab/lab-run.service';
 import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
 import { LabTopicComponent } from '../../lab/lab-topic.component';
 import { LabTrySettingComponent } from '../../lab/lab-try-setting.component';
+import { LabWorkspace } from '../../lab/lab-workspace.service';
 
 /** A customer's profile, as a form might hold it. */
 const PROFILE = {
@@ -75,7 +74,7 @@ function leadFor(scanned: readonly string[]): string {
   template: `
     <lab-topic
       title="Personal data"
-      [lead]="lead"
+      [lead]="lead()"
       [workbench]="{ path: 'privacy', label: 'Privacy' }"
       [match]="match"
       [features]="['BI events', 'logging']"
@@ -122,8 +121,8 @@ function leadFor(scanned: readonly string[]): string {
         label="Look for personal data in values"
         hint="Off, emails and card or phone numbers are sent as they are. Keys such as password are still removed."
         setting="redaction.scanValuePatterns"
-        [on]="scanOn"
-        [options]="withScan" />
+        [on]="scanOn()"
+        [off]="[]" />
     </lab-topic>
   `
 })
@@ -140,26 +139,19 @@ export class PersonalDataPage {
         : false;
   };
 
-  private readonly redaction = inject(UWT_REDACT_CONFIG);
-  protected readonly lead = leadFor(this.redaction.scanValuePatterns);
+  private readonly config = inject(LabRun).config;
+  private readonly redaction = computed(() => this.config().redaction);
+  private readonly scanned = computed(() => this.redaction().scanValuePatterns);
+  protected readonly lead = computed(() => leadFor(this.scanned()));
+  protected readonly scanOn = computed(() => this.scanned().length > 0);
 
-  private readonly options = inject(LAB_OPTIONS);
-  protected readonly scanOn = this.redaction.scanValuePatterns.length > 0;
-
-  protected readonly withScan = (on: boolean) =>
-    labWithSetting(
-      this.options,
-      'redaction',
-      'scanValuePatterns',
-      on ? undefined : []
-    );
-
-  protected readonly text = signal(
+  protected readonly text = inject(LabWorkspace).signal(
+    'personal-data.text',
     `Call ${PROFILE.phone} or mail ${PROFILE.email}`
   );
 
   protected readonly scrubbed = computed(() =>
-    uwtScrubString(this.text(), this.redaction)
+    uwtScrubString(this.text(), this.redaction())
   );
 
   private readonly bi = inject(UwtBITelemetryService);

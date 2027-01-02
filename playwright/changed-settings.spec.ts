@@ -18,8 +18,7 @@ const gear = (page: Page) =>
 const tooltip = (page: Page) => page.getByRole('tooltip');
 
 test('the header counts the changed settings on every page, as many as Settings lists', async ({
-  page,
-  backend
+  page
 }) => {
   const PAGES = ['explore', 'explore/feature-usage', 'bi', 'wire', 'settings'];
   for (const path of PAGES) {
@@ -30,11 +29,13 @@ test('the header counts the changed settings on every page, as many as Settings 
   await openLab(page, 'bi?bi.dedupWindowMs=400');
   await expect(changed(page)).toHaveCount(0);
 
-  await backend.setBrokerMode('null');
-  await backend.setTelemetries(['errors']);
   await page.evaluate(() => localStorage.setItem('debugBI', 'true'));
   for (const path of PAGES) {
-    await openLab(page, `${path}?destination=noop&logging.minLevel=warn`);
+    await openLab(
+      page,
+      `${path}?destination=noop&logging.minLevel=warn&rum.mode=null`,
+      { rum: { telemetries: ['errors'] } }
+    );
     await expect(changed(page), path).toHaveText(
       /^\s*Changed settings:\s+5\s*$/
     );
@@ -42,15 +43,14 @@ test('the header counts the changed settings on every page, as many as Settings 
   await expect(list(page).getByRole('listitem')).toHaveCount(5);
 });
 
-test('a setting changed in another tab is counted here too, without moving the page', async ({
-  page,
-  backend
+test('a change is counted at once, without moving the page', async ({
+  page
 }) => {
   await openLab(page, 'explore/when-rum-fails');
   const top = async () =>
     (await page.getByRole('main').locator('h1').boundingBox())!.y;
   const before = await top();
-  await backend.setBrokerMode('fail');
+  await press(page, 'RUM is down');
   await expect(changed(page)).toHaveText(/1\s*$/);
   expect(await top()).toBe(before);
 });
@@ -114,12 +114,10 @@ test('with everything back to its default the count is gone, and the focus goes 
   await openLab(page, 'bi?destination=noop');
   await changed(page).click();
   await press(page, "Reset all to the lab's defaults");
-  await press(page, 'Apply and reload');
-  await expect(page).toHaveURL(/\/settings$/);
-  await expect(page.locator('html[data-lab-ready]')).toHaveCount(1);
+  await expect(page).toHaveURL(/\/settings#modified$/);
   await expect(changed(page)).toHaveCount(0);
-  // Settings is ready a moment after the header, and takes the focus then.
-  await expect(page.locator('.lab-sheet__title')).toBeFocused();
+  // The button pressed is gone: the focus stays with its list.
+  await expect(heading(page)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/bi$/);
   await expect(gear(page)).toBeFocused();
@@ -143,8 +141,7 @@ test('on a phone the count is shorter to see, and the same to hear', async ({
 });
 
 test("the Workbench's Results say why nothing reaches RUM", async ({
-  page,
-  backend
+  page
 }) => {
   const results = page.locator('lab-results');
   await openLab(page, 'bi');
@@ -159,9 +156,8 @@ test("the Workbench's Results say why nothing reaches RUM", async ({
   await results.getByRole('link', { name: 'Change (Destination' }).click();
   await expect(page).toHaveURL(/#start\.destination$/);
 
-  await backend.setBrokerMode('null');
-  await openLab(page, 'scenarios');
-  await expect(results).toContainText('RUM is off for this page load.', {
+  await openLab(page, 'scenarios?rum.mode=null');
+  await expect(results).toContainText('RUM is off in this run.', {
     timeout: 15_000
   });
   await expect(
@@ -169,20 +165,15 @@ test("the Workbench's Results say why nothing reaches RUM", async ({
   ).toBeVisible();
 });
 
-test('the Overview says when this load still runs with an earlier answer of the broker', async ({
-  page,
-  backend
+test('the Overview lists what the run has: an answer of the broker set back is gone from it at once', async ({
+  page
 }) => {
-  await backend.setBrokerMode('null');
-  await openLab(page, 'settings');
+  await openLab(page, 'settings?rum.mode=null');
   await expect(list(page)).toContainText('ok → null');
-  await expect(list(page)).not.toContainText('this load runs with');
-
-  await backend.setBrokerMode('ok');
-  await expect(list(page)).toContainText(
-    'RUM broker › Answer /rum/init with: this load runs with null, the next one with ok.'
-  );
-  await expect(list(page)).not.toContainText('Nothing:');
+  const answer = page.waitForResponse(/\/rum\/init/);
+  await press(list(page), 'Reset Answer /rum/init with to the lab default');
+  expect(await (await answer).json()).toMatchObject({ enabled: true });
+  await expect(list(page)).not.toContainText('ok → null');
   await expect(changed(page)).toHaveCount(0);
 
   await page.reload();

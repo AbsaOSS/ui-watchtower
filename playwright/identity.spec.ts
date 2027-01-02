@@ -159,8 +159,6 @@ test("the header's menu leads to Identity, keeping the settings in the address",
 
   // Already there, it isn't offered.
   await user.click();
-  await expect(
-    page.getByRole('menuitem', { name: 'Sign in as Anna' })
-  ).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
   await expect(more).toHaveCount(0);
 });

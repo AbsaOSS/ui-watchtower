@@ -13,7 +13,6 @@ import {
   untracked
 } from '@angular/core';
 import {
-  UWT_SCENARIO_TELEMETRY_CONFIG,
   UwtScenarioTelemetryService,
   UwtTelemetryMetadata
 } from '@absaoss-cps/ngx-ui-watchtower';
@@ -35,15 +34,11 @@ import {
   labClock,
   LabLiveTimelineComponent
 } from './lab-live-timeline.component';
-import {
-  fromQuery,
-  LAB_DEFAULTS,
-  LAB_OPTIONS,
-  labOff,
-  labSearch,
-  labWithSetting
-} from './lab-options';
+import { fromQuery, LAB_DEFAULTS, labOff } from './lab-options';
+import { LabRun } from './lab-run.service';
 import { LabSettingLinkComponent } from './lab-setting-link.component';
+import { LabSettings } from './lab-settings.service';
+import { LabWorkspace } from './lab-workspace.service';
 
 /** What each kind of step does, and the name it suggests. */
 const WORK: { value: LabStepWork; label: string; name: string }[] = [
@@ -116,17 +111,17 @@ const given = (key: string, text: string) =>
                 [hideDetails]="true"
                 [disabled]="noLimit()"
                 [value]="limit()"
-                (valueChanged)="limit.set($event)" />
+                (valueChanged)="typedLimit.set($event)" />
               <cps-checkbox
                 label="No limit"
                 [value]="noLimit()"
-                (valueChanged)="noLimit.set($event)" />
+                (valueChanged)="saidNoLimit.set($event)" />
               <cps-button
                 label="Start scenario"
                 nativeType="submit"
-                [disabled]="!!off || !!problem()" />
+                [disabled]="!!off() || !!problem()" />
             </div>
-            @if (off) {
+            @if (off(); as off) {
               <p>
                 {{
                   off.name === 'telemetry' ? 'Telemetry is' : 'Scenarios are'
@@ -148,13 +143,7 @@ const given = (key: string, text: string) =>
               <cps-switch
                 label="Send an event as each step closes"
                 [value]="stepEvents()"
-                (valueChanged)="stepEvents.set($event)" />
-              @if (stepEvents() !== stepEventsOn) {
-                <cps-button
-                  label="Apply and reload"
-                  type="outlined"
-                  (clicked)="applyStepEvents()" />
-              }
+                (valueChanged)="settings.set(stepEventsSetting, $event)" />
             </div>
             @if (more()) {
               <div class="lab-live__fields lab-live__more">
@@ -317,9 +306,9 @@ const given = (key: string, text: string) =>
         }
         @if (live.record()?.exceededStepsLimit) {
           <p class="lab-live__part">
-            This run keeps {{ maxSteps }}
-            {{ maxSteps === 1 ? 'step' : 'steps' }} of a scenario (maxSteps):
-            later ones are counted, but aren't kept or shown below.
+            This scenario keeps {{ live.maxSteps() }}
+            {{ live.maxSteps() === 1 ? 'step' : 'steps' }} (maxSteps): later
+            ones are counted, but aren't kept or shown below.
             <lab-setting-link setting="scenarios.maxSteps" />
           </p>
         }
@@ -418,34 +407,54 @@ const given = (key: string, text: string) =>
 export class LabLiveScenarioComponent {
   protected readonly live = inject(LabLiveScenario);
   private readonly scenarios = inject(UwtScenarioTelemetryService);
-  private readonly options = inject(LAB_OPTIONS);
+  private readonly run = inject(LabRun);
+  protected readonly settings = inject(LabSettings);
+  private readonly workspace = inject(LabWorkspace);
   private readonly document = inject(DOCUMENT);
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly injector = inject(Injector);
 
   /** Off, a scenario records nothing and never ends. */
-  protected readonly off = labOff(this.options, ['scenarios']).at(0);
-  protected readonly maxSteps = inject(UWT_SCENARIO_TELEMETRY_CONFIG).maxSteps;
+  protected readonly off = computed(() =>
+    labOff(this.run.options(), ['scenarios']).at(0)
+  );
 
   // The start form.
-  protected readonly name = signal('checkout');
-  protected readonly limit = signal(
-    String(
-      (this.options.config.scenarios?.defaultTimeoutMs ||
-        LAB_DEFAULTS.scenarios.defaultTimeoutMs) / 1000
-    )
+  protected readonly name = this.workspace.signal('live.name', 'checkout');
+  /** The time limit as typed or, until then, the one in Settings. */
+  protected readonly typedLimit = this.workspace.signal<string | null>(
+    'live.limit',
+    null
   );
 
-  protected readonly noLimit = signal(
-    this.options.config.scenarios?.defaultTimeoutMs === 0
+  protected readonly saidNoLimit = this.workspace.signal<boolean | null>(
+    'live.no-limit',
+    null
   );
 
-  protected readonly more = signal(false);
-  protected readonly feature = signal('');
-  protected readonly operation = signal('');
-  protected readonly route = signal('');
-  protected readonly data = signal('');
-  protected readonly earlier = signal('');
+  private readonly defaultMs = computed(
+    () => this.run.config().scenarios.defaultTimeoutMs
+  );
+
+  protected readonly limit = computed(
+    () =>
+      this.typedLimit() ??
+      String(
+        (this.defaultMs() || LAB_DEFAULTS.scenarios.defaultTimeoutMs) / 1000
+      )
+  );
+
+  protected readonly noLimit = computed(
+    () => this.saidNoLimit() ?? this.defaultMs() === 0
+  );
+
+  protected readonly more = this.workspace.signal('live.more', false);
+  protected readonly feature = this.workspace.signal('live.feature', '');
+  protected readonly operation = this.workspace.signal('live.operation', '');
+  protected readonly route = this.workspace.signal('live.route', '');
+  protected readonly data = this.workspace.signal('live.data', '');
+  protected readonly earlier = this.workspace.signal('live.earlier', '');
+  /** Not kept: the one chosen may have ended by the next visit. */
   protected readonly parent = signal('');
   /** Read anew as the options open, and as each run ends. */
   protected readonly parents = computed(() => {
@@ -469,16 +478,16 @@ export class LabLiveScenarioComponent {
         : ''
   );
 
-  protected readonly stepEventsOn =
-    this.options.config.scenarios?.emitLifecycleEvents === true;
-
-  protected readonly stepEvents = signal(this.stepEventsOn);
+  protected readonly stepEventsSetting = 'scenarios.emitLifecycleEvents';
+  protected readonly stepEvents = computed(
+    () => this.settings.value(this.stepEventsSetting) === true
+  );
 
   // How it ends.
-  protected readonly details = signal(false);
-  protected readonly statusCode = signal('');
-  protected readonly reason = signal('');
-  protected readonly message = signal('');
+  protected readonly details = this.workspace.signal('live.details', false);
+  protected readonly statusCode = this.workspace.signal('live.status-code', '');
+  protected readonly reason = this.workspace.signal('live.reason', '');
+  protected readonly message = this.workspace.signal('live.message', '');
 
   // What to add next.
   protected readonly kinds: CpsButtonToggleOption[] = [
@@ -596,7 +605,7 @@ export class LabLiveScenarioComponent {
 
   protected start(event: Event): void {
     event.preventDefault();
-    if (this.off || this.problem()) {
+    if (this.off() || this.problem()) {
       return;
     }
     this.live.start({
@@ -613,21 +622,6 @@ export class LabLiveScenarioComponent {
 
   protected again(): void {
     this.live.start(this.live.options()!);
-  }
-
-  protected applyStepEvents(): void {
-    const { location } = this.document;
-    location.assign(
-      location.pathname +
-        labSearch(
-          labWithSetting(
-            this.options,
-            'scenarios',
-            'emitLifecycleEvents',
-            this.stepEvents() || undefined
-          )
-        )
-    );
   }
 
   protected addStep(event: Event): void {

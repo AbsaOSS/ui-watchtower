@@ -1,12 +1,16 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import {
-  UWT_BI_TELEMETRY_CONFIG,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject
+} from '@angular/core';
+import {
   UWT_DEFAULT_TELEMETRY_CONFIG,
   UwtBITelemetryService,
   UwtTelemetryObservedEvent
 } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonComponent } from 'cps-ui-kit';
-import { LAB_OPTIONS, labWithSetting } from '../../lab/lab-options';
+import { LabRun } from '../../lab/lab-run.service';
 import { LabTopicComponent } from '../../lab/lab-topic.component';
 import { LabTrySettingComponent } from '../../lab/lab-try-setting.component';
 
@@ -32,7 +36,7 @@ const CODE = `inject(UwtBITelemetryService).track('theme_changed', { theme: 'dar
         <h2>A theme switch</h2>
         <p>
           A double-click sends the same event twice at once:
-          {{ dedupOn ? 'it is counted once.' : 'both are counted.' }}
+          {{ dedupOn() ? 'it is counted once.' : 'both are counted.' }}
         </p>
         <div class="lab-actions">
           <cps-button label="Change the theme" (clicked)="change()" />
@@ -43,11 +47,11 @@ const CODE = `inject(UwtBITelemetryService).track('theme_changed', { theme: 'dar
         </div>
       </div>
       <lab-try-setting
-        [label]="'Count a repeat within ' + dedupMs + ' ms once'"
+        [label]="'Count a repeat within ' + dedupMs() + ' ms once'"
         hint="Off, a double-click sends two events."
         setting="bi.dedupWindowMs"
-        [on]="dedupOn"
-        [options]="withDedup" />
+        [on]="dedupOn()"
+        [off]="0" />
     </lab-topic>
   `
 })
@@ -56,15 +60,13 @@ export class FeatureUsePage {
   protected readonly match = (event: UwtTelemetryObservedEvent) =>
     event.kind === 'bi';
 
-  private readonly options = inject(LAB_OPTIONS);
-  private readonly window = inject(UWT_BI_TELEMETRY_CONFIG).dedupWindowMs;
-  protected readonly dedupOn = this.window > 0;
+  private readonly config = inject(LabRun).config;
+  private readonly window = computed(() => this.config().bi.dedupWindowMs);
+  protected readonly dedupOn = computed(() => this.window() > 0);
   /** This run's, or off, what turning it on goes back to. */
-  protected readonly dedupMs =
-    this.window || UWT_DEFAULT_TELEMETRY_CONFIG.bi.dedupWindowMs;
-
-  protected readonly withDedup = (on: boolean) =>
-    labWithSetting(this.options, 'bi', 'dedupWindowMs', on ? undefined : 0);
+  protected readonly dedupMs = computed(
+    () => this.window() || UWT_DEFAULT_TELEMETRY_CONFIG.bi.dedupWindowMs
+  );
 
   private readonly bi = inject(UwtBITelemetryService);
   private theme: 'dark' | 'light' = 'light';

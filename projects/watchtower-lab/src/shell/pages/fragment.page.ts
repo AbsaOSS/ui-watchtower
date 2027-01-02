@@ -1,6 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject
+} from '@angular/core';
 import { LabAcrossAppsComponent } from '../../lab/lab-across-apps.component';
-import { LAB_OPTIONS } from '../../lab/lab-options';
+import { LabRun } from '../../lab/lab-run.service';
 import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
 
 @Component({
@@ -14,7 +19,7 @@ import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
         The embedded application in a plain iframe: its own page and its own
         JavaScript realm, with the 'broadcast' sink. It hands everything to this
         shell over
-        {{ shared ? 'the channel every tab shares' : "this tab's channel" }},
+        {{ shared() ? 'the channel every tab shares' : "this tab's channel" }},
         and the shell records it once. Its events show in the Event Inspector
         marked ↪ Iframe app; signing in or out there applies here too.
         <lab-setting-link setting="start.channel" label="Change the channel" />
@@ -32,5 +37,8 @@ import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
   `
 })
 export class FragmentPage {
-  protected readonly shared = inject(LAB_OPTIONS).channel === 'shared';
+  private readonly options = inject(LabRun).options;
+  protected readonly shared = computed(
+    () => this.options().channel === 'shared'
+  );
 }

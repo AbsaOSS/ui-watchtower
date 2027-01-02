@@ -28,19 +28,10 @@ export interface LogRecord {
   error?: { name: string; message: string; stack?: string };
 }
 
-export type BrokerMode =
-  | 'ok'
-  | 'null'
-  | 'fail'
-  | 'short-expiry'
-  | 'flaky'
-  | 'invalid'
-  | 'null-on-refresh'
-  | 'no-credentials-on-refresh';
 export type Telemetry =
   'errors' | 'performance' | 'interaction' | 'http' | 'replay';
 
-/** The lab's mock backend: what it received, and how its broker answers. */
+/** The lab's mock backend: what it received. */
 export class LabBackend {
   private readonly request: APIRequestContext;
 
@@ -64,10 +55,7 @@ export class LabBackend {
   }
 
   async state(): Promise<{
-    brokerMode: BrokerMode;
     brokerCalls: number;
-    brokerConfig: Record<string, unknown>;
-    telemetries: Telemetry[] | null;
     /** Asked of the lab's destinations while the server rendered. */
     serverSends: string[];
   }> {
@@ -86,33 +74,14 @@ export class LabBackend {
     return events;
   }
 
-  async reset(): Promise<void> {
-    await this.control('/__lab/reset');
-  }
-
-  /** How the broker answers the next `/rum/init`. */
-  async setBrokerMode(mode: BrokerMode): Promise<void> {
-    await this.control('/__lab/broker-mode', { mode });
-  }
-
-  /** Laid over the broker's app monitor config. */
-  async setBrokerConfig(config: Record<string, unknown>): Promise<void> {
-    await this.control('/__lab/broker-config', { config });
-  }
-
-  /** RUM's own telemetries the broker names; `null` for the library's default. */
-  async setTelemetries(telemetries: Telemetry[] | null): Promise<void> {
-    await this.control('/__lab/telemetries', { telemetries });
-  }
-
   /**
-   * Posts to a control route, and fails if it refuses: a refused reset or
-   * setting would leave the last test's, failing tests that come later.
+   * Fails if it is refused: that would leave what the last test sent, failing
+   * tests that come later.
    */
-  private async control(path: string, data?: object): Promise<void> {
-    const response = await this.request.post(path, data ? { data } : {});
+  async reset(): Promise<void> {
+    const response = await this.request.post('/__lab/reset');
     if (!response.ok()) {
-      throw new Error(`${path} answered ${response.status()}`);
+      throw new Error(`/__lab/reset answered ${response.status()}`);
     }
   }
 }
@@ -130,13 +99,10 @@ export const test = base.extend<{
   backend: LabBackend;
   errors: string[];
 }>({
-  // Every test starts from the broker's defaults and an empty backend.
+  // Every test starts from an empty backend.
   backend: [
     async ({ request }, use) => {
       const backend = new LabBackend(request);
-      await backend.setBrokerMode('ok');
-      await backend.setBrokerConfig({});
-      await backend.setTelemetries(null);
       await backend.reset();
       await use(backend);
     },
@@ -158,10 +124,15 @@ export const test = base.extend<{
 
 /**
  * Collects `page`'s errors into `errors`. A failed request isn't one: the
- * `fail` broker answers with an error on purpose.
+ * `fail` broker answers with an error on purpose, and WebKit says so of the
+ * lab's own polling when a test leaves the page in the middle of it.
  */
 export function watchErrors(page: Page, errors: string[]): void {
-  page.on('pageerror', (e) => errors.push(`page: ${e.message}`));
+  page.on('pageerror', (e) => {
+    if (!/\/__lab\/\w+ due to access control checks\.$/.test(e.message)) {
+      errors.push(`page: ${e.message}`);
+    }
+  });
   page.on('console', (m) => {
     if (
       m.type() === 'error' &&
@@ -177,8 +148,8 @@ export type { FrameLocator, Locator, Page };
 
 /**
  * Opens a lab page by its address, e.g. `'bi?telemetry=off'`, with `config` as
- * its settings overlay, and waits until it has hydrated: the server's page
- * shows before it answers clicks.
+ * its settings overlay (`broker`: the mock broker's), and waits until it has
+ * hydrated: the server's page shows before it answers clicks.
  */
 export async function openLab(
   page: Page,
@@ -268,10 +239,7 @@ export async function navigate(page: Page, label: string): Promise<void> {
   await expect(page.getByRole('main').locator('h1').first()).toHaveText(label);
 }
 
-/**
- * Moves to a section of Settings within the app, through its list, keeping
- * the changes not applied yet.
- */
+/** Moves to a section of Settings within the app, through its list. */
 export async function settingsSection(
   page: Page,
   label: string
@@ -286,13 +254,11 @@ export async function settingsSection(
 }
 
 /**
- * Presses Settings' Apply and reload, and waits for the lab to load again:
- * at the same address, when only the mock broker changed.
+ * Loads the page again, at its address: with every setting it had, if each
+ * was written there.
  */
-export async function applyAndReload(page: Page): Promise<void> {
-  const loaded = page.waitForEvent('load');
-  await press(page, 'Apply and reload');
-  await loaded;
+export async function reload(page: Page): Promise<void> {
+  await page.reload();
   await expect(page.locator('html[data-lab-ready]')).toHaveCount(1);
 }
 

@@ -14,6 +14,8 @@ import {
   UwtTelemetryMetadata,
   UwtTelemetryMonitor
 } from '@absaoss-cps/ngx-ui-watchtower';
+import { LabRun } from './lab-run.service';
+import { LabWorkspace } from './lab-workspace.service';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -45,7 +47,8 @@ export const labStepKey = (step: { name: string; startOffset: number }) =>
 
 /**
  * The scenario run step by step on the Scenarios page. Kept here, so it goes
- * on while other pages are open. All it shows is what the library says: the
+ * on while other pages are open; a reload ends it, as it would any scenario,
+ * and what it did is still there. All it shows is what the library says: the
  * steps and totals from `toRecord()`, the time from `delta`, and how it ended
  * from `settled$` — a timeout included, which nothing here enforces.
  */
@@ -53,15 +56,27 @@ export const labStepKey = (step: { name: string; startOffset: number }) =>
 export class LabLiveScenario {
   private readonly scenarios = inject(UwtScenarioTelemetryService);
   private readonly http = inject(HttpClient);
+  private readonly run = inject(LabRun);
+  private readonly workspace = inject(LabWorkspace);
 
   private scenario?: UwtScenario;
-  private request?: Subscription;
+  private waiting?: Subscription;
   private clock?: ReturnType<typeof setInterval>;
 
   /** The scenario's record as it stands, then as it was sent. */
-  readonly record = signal<UwtScenarioRecord | undefined>(undefined);
+  readonly record = this.workspace.signal<UwtScenarioRecord | null>(
+    'live.record',
+    null
+  );
+
   /** How it was started, for its time limit and to run it again. */
-  readonly options = signal<LabLiveOptions | undefined>(undefined);
+  readonly options = this.workspace.signal<LabLiveOptions | null>(
+    'live.options',
+    null
+  );
+
+  /** How many steps it keeps, by the settings it started with. */
+  readonly maxSteps = this.workspace.signal('live.max-steps', 0);
   /** Its time so far, in ms. */
   readonly elapsed = signal(0);
   /** The request the open step waits for, or `''`. */
@@ -69,11 +84,16 @@ export class LabLiveScenario {
   /** The repeated work under way, or `''`. */
   readonly repeating = signal('');
   /** The id of the last one that ended. */
-  readonly lastId = signal('');
+  readonly lastId = this.workspace.signal('live.last-id', '');
+  /** What the page shows as its last result, whichever scenario's it is. */
+  readonly result = this.workspace.signal('scenarios.readout', '');
   /** How many events it has sent. */
-  readonly sent = signal(0);
+  readonly sent = this.workspace.signal('live.sent', 0);
   /** The steps sent on their own, by {@link labStepKey}. */
-  readonly sentSteps = signal<ReadonlySet<string>>(new Set());
+  readonly sentSteps = this.workspace.signal<readonly string[]>(
+    'live.sent-steps',
+    []
+  );
 
   readonly phase = computed(() => {
     const record = this.record();
@@ -98,6 +118,12 @@ export class LabLiveScenario {
   });
 
   constructor() {
+    const record = this.record();
+    if (record && !record.status) {
+      // Cut off without an end, as by a crash.
+      this.record.set(null);
+    }
+    this.elapsed.set(record?.delta ?? 0);
     this.scenarios.settled$.pipe(takeUntilDestroyed()).subscribe((record) => {
       if (record.scenarioId === this.scenario?.id) {
         this.stop(record);
@@ -115,9 +141,10 @@ export class LabLiveScenario {
         }
         this.sent.update((n) => n + 1);
         if (event.kind === 'scenario-step') {
-          this.sentSteps.update((keys) =>
-            new Set(keys).add(labStepKey(payload as UwtScenarioStepEvent))
-          );
+          this.sentSteps.update((keys) => [
+            ...keys,
+            labStepKey(payload as UwtScenarioStepEvent)
+          ]);
         }
       });
   }
@@ -130,7 +157,8 @@ export class LabLiveScenario {
     const { name, beganEarlierMs, ...rest } = options;
     this.options.set(options);
     this.sent.set(0);
-    this.sentSteps.set(new Set());
+    this.sentSteps.set([]);
+    this.maxSteps.set(this.run.config().scenarios.maxSteps);
     this.scenario = this.scenarios.start({
       ...rest,
       // Typed by hand, so not one the schema declares.
@@ -144,7 +172,7 @@ export class LabLiveScenario {
   /** Back to the start form. */
   clear(): void {
     if (this.phase() === 'ended') {
-      this.record.set(undefined);
+      this.record.set(null);
     }
   }
 
@@ -161,7 +189,7 @@ export class LabLiveScenario {
     this.scenario?.step(name as UwtStepName, metadata);
     this.refresh();
     if (work !== 'none') {
-      this.run(work);
+      this.request(work);
     }
   }
 
@@ -211,10 +239,10 @@ export class LabLiveScenario {
   }
 
   /** The step's request to the mock backend; its answer ends the step. */
-  private run(work: Exclude<LabStepWork, 'none'>): void {
+  private request(work: Exclude<LabStepWork, 'none'>): void {
     const { about, answer$ } = this.requestFor(work);
     this.requesting.set(about);
-    this.request = answer$.subscribe({
+    this.waiting = answer$.subscribe({
       next: (detail) => {
         this.requesting.set('');
         this.endStep(detail);
@@ -288,11 +316,12 @@ export class LabLiveScenario {
   /** It ended, by whatever means: with it go its request and its clock. */
   private stop(record: UwtScenarioRecord): void {
     clearInterval(this.clock);
-    this.request?.unsubscribe();
+    this.waiting?.unsubscribe();
     this.requesting.set('');
     this.repeating.set('');
     this.elapsed.set(record.delta);
     this.lastId.set(record.scenarioId);
     this.record.set(record);
+    this.result.set(JSON.stringify(record, null, 2));
   }
 }

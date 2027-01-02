@@ -11,8 +11,7 @@ const VIEWPORT = { width: 1440, height: 900 };
  */
 export default defineConfig({
   testDir: 'playwright',
-  // The mock backend's state is shared — what it received, its broker mode,
-  // its telemetries — so tests run one at a time.
+  // What the mock backend received is shared, so tests run one at a time.
   workers: 1,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

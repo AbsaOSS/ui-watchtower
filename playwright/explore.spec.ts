@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { applyAndReload, expect, named, openLab, press, test } from './lab';
+import { expect, named, openLab, press, test } from './lab';
 import type { Page } from './lab';
 
 /** Explore's "What was sent" cards, newest first. */
@@ -384,13 +384,12 @@ test('Feature usage: a double-click is counted once, or twice with the setting o
     .locator('cps-switch', { hasText: 'Count a repeat within 400 ms once' })
     .locator('label.cps-switch')
     .click();
-  await press(page, 'Apply and reload');
   await expect(page).toHaveURL(/[?&]bi\.dedupWindowMs=0$/);
-  await expect(page.locator('html[data-lab-ready]')).toHaveCount(1);
   await expect(page.locator('.lab-changed')).toHaveText(/settings:\s+1\s*$/);
   await backend.reset();
   await press(page, 'Double-click it');
-  await expect(cards(page)).toHaveCount(2);
+  // Two more, after the one from before.
+  await expect(cards(page)).toHaveCount(3);
   await backend.rumUntil((e) => named(e, 'theme_changed').length === 2);
 });
 
@@ -455,22 +454,22 @@ test('Feature logs: an error is logged, and its copy sent to RUM', async ({
 });
 
 test('When RUM fails: the app carries on, and the changed settings lead back to the defaults', async ({
-  page,
-  backend
+  page
 }) => {
   await openLab(page, 'explore/when-rum-fails');
   await press(page, 'RUM is switched off');
-  await expect(page.locator('html[data-lab-ready]')).toHaveCount(1);
   await expect(page.getByRole('main')).toContainText(
-    'This load: RUM is switched off',
-    { timeout: 15_000 }
+    'Now: RUM is switched off.',
+    {
+      timeout: 15_000
+    }
   );
   const changed = page.locator('.lab-changed');
   await expect(changed).toHaveText(/settings:\s+1\s*$/);
 
   await press(page, 'Check out');
   await expect(cards(page).first()).toContainText(
-    'Handed to RUM, which is off for this page'
+    'Handed to RUM, which was off: not sent'
   );
 
   await changed.click();
@@ -478,9 +477,14 @@ test('When RUM fails: the app carries on, and the changed settings lead back to 
     'ok → null'
   );
   await press(page, "Reset all to the lab's defaults");
-  await applyAndReload(page);
   await expect(changed).toHaveCount(0);
-  expect((await backend.state()).brokerMode).toBe('ok');
+
+  // And RUM works again, on the same page.
+  await page.getByRole('button', { name: /^Back to / }).click();
+  await press(page, 'Check out');
+  await expect(cards(page).first()).toContainText('✓ Received by RUM', {
+    timeout: 15_000
+  });
 });
 
 test('a run off the defaults says so in Explore', async ({ page }) => {

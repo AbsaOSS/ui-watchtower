@@ -1,11 +1,16 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject
+} from '@angular/core';
 import {
   UwtLoggerService,
   UwtTelemetryObservedEvent
 } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonComponent } from 'cps-ui-kit';
 import { LabLoggerLevelComponent } from '../../lab/lab-logger-level.component';
-import { LAB_OPTIONS, labWithSetting } from '../../lab/lab-options';
+import { LabRun } from '../../lab/lab-run.service';
 import { LabTopicComponent } from '../../lab/lab-topic.component';
 import { LabTrySettingComponent } from '../../lab/lab-try-setting.component';
 
@@ -58,8 +63,8 @@ logger.error('Saving the order failed', { error });
         label="Send errors to RUM too"
         hint="Off, an error goes to the log backend only."
         setting="logging.mirrorErrorsToRum"
-        [on]="mirrorOn"
-        [options]="withMirror" />
+        [on]="mirrorOn()"
+        [off]="false" />
     </lab-topic>
   `
 })
@@ -68,18 +73,10 @@ export class LogsPage {
   protected readonly match = (event: UwtTelemetryObservedEvent) =>
     event.kind === 'log' || event.kind === 'error';
 
-  private readonly options = inject(LAB_OPTIONS);
-  // The lab mirrors errors unless its overlay says otherwise.
-  protected readonly mirrorOn =
-    this.options.config.logging?.mirrorErrorsToRum !== false;
-
-  protected readonly withMirror = (on: boolean) =>
-    labWithSetting(
-      this.options,
-      'logging',
-      'mirrorErrorsToRum',
-      on ? undefined : false
-    );
+  private readonly config = inject(LabRun).config;
+  protected readonly mirrorOn = computed(
+    () => this.config().logging.mirrorErrorsToRum
+  );
 
   private readonly log = inject(UwtLoggerService).getLogger('checkout');
 

@@ -2,11 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   CUSTOM_ELEMENTS_SCHEMA,
-  signal
+  inject
 } from '@angular/core';
 import { UwtTelemetryObservedEvent } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonToggleComponent, CpsButtonToggleOption } from 'cps-ui-kit';
 import { LabTopicComponent } from '../../lab/lab-topic.component';
+import { LabWorkspace } from '../../lab/lab-workspace.service';
 
 const CODE = `// The same for an iframe and a Web Fragment.
 
@@ -77,7 +78,10 @@ export class EmbeddedPage {
     { value: 'web-fragment', label: 'Web Fragment' }
   ];
 
-  protected readonly kind = signal<'iframe' | 'web-fragment'>('iframe');
+  protected readonly kind = inject(LabWorkspace).signal<
+    'iframe' | 'web-fragment'
+  >('embedded.kind', 'iframe');
+
   protected readonly match = (event: UwtTelemetryObservedEvent) =>
     event.origin.forwarded;
 }

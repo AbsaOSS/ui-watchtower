@@ -5,7 +5,8 @@ import {
   inject,
   input
 } from '@angular/core';
-import { LAB_OPTIONS, LabFeature, labOff } from './lab-options';
+import { LabFeature, labOff } from './lab-options';
+import { LabRun } from './lab-run.service';
 import { LabSettingLinkComponent } from './lab-setting-link.component';
 
 /**
@@ -36,8 +37,8 @@ export class LabOffComponent {
   /** The features to tell of; every one, when not given. */
   readonly of = input<LabFeature[]>();
 
-  private readonly options = inject(LAB_OPTIONS);
-  protected readonly off = computed(() => labOff(this.options, this.of()));
+  private readonly options = inject(LabRun).options;
+  protected readonly off = computed(() => labOff(this.options(), this.of()));
   protected readonly names = computed(() =>
     this.off()
       .map(({ name }) => name)

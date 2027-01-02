@@ -1,18 +1,19 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  inject,
-  signal
+  computed,
+  inject
 } from '@angular/core';
 import {
-  UWT_BI_TELEMETRY_CONFIG,
   UwtBITelemetryService,
   UwtScenarioTelemetryService
 } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonComponent } from 'cps-ui-kit';
-import { LAB_OPTIONS, labOff } from '../../lab/lab-options';
+import { labOff } from '../../lab/lab-options';
 import { LabResultsComponent } from '../../lab/lab-results.component';
+import { LabRun } from '../../lab/lab-run.service';
 import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
+import { LabWorkspace } from '../../lab/lab-workspace.service';
 
 @Component({
   selector: 'lab-bi-page',
@@ -23,9 +24,9 @@ import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
       <h1>BI events</h1>
       <p>
         {{
-          dedupMs > 0
+          dedupMs() > 0
             ? 'Identical events within ' +
-              dedupMs +
+              dedupMs() +
               ' ms are collapsed into one.'
             : 'Identical events are all sent, however close.'
         }}
@@ -60,10 +61,12 @@ import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
   `
 })
 export class BIPage {
-  protected readonly readout = signal('');
+  protected readonly readout = inject(LabWorkspace).signal('bi.readout', '');
 
-  protected readonly dedupMs = inject(UWT_BI_TELEMETRY_CONFIG).dedupWindowMs;
-  private readonly off = labOff(inject(LAB_OPTIONS), ['BI events']).length > 0;
+  private readonly run = inject(LabRun);
+  protected readonly dedupMs = computed(
+    () => this.run.config().bi.dedupWindowMs
+  );
 
   private readonly bi = inject(UwtBITelemetryService);
   private readonly scenarios = inject(UwtScenarioTelemetryService);
@@ -71,8 +74,8 @@ export class BIPage {
   protected click(): void {
     this.bi.track('lab_button_clicked', { button: 'primary', page: 'bi' });
     this.say(
-      this.dedupMs > 0
-        ? `lab_button_clicked — click again within ${this.dedupMs} ms: no second event.`
+      this.dedupMs() > 0
+        ? `lab_button_clicked — click again within ${this.dedupMs()} ms: no second event.`
         : 'lab_button_clicked — click again, however soon: a second event.'
     );
   }
@@ -81,7 +84,7 @@ export class BIPage {
     this.bi.track('lab_double_fired', { source: 'click-and-keydown' });
     this.bi.track('lab_double_fired', { source: 'click-and-keydown' });
     this.say(
-      `lab_double_fired tracked twice — ${this.dedupMs > 0 ? 'one event is' : 'two events are'} sent.`
+      `lab_double_fired tracked twice — ${this.dedupMs() > 0 ? 'one event is' : 'two events are'} sent.`
     );
   }
 
@@ -97,8 +100,9 @@ export class BIPage {
   }
 
   private say(result: string): void {
+    const off = labOff(this.run.options(), ['BI events']).length > 0;
     this.readout.set(
-      this.off ? 'Nothing is sent: BI events are off in this run.' : result
+      off ? 'Nothing is sent: BI events are off in this run.' : result
     );
   }
 }

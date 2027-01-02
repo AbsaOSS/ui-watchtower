@@ -4,8 +4,7 @@ import {
   computed,
   inject
 } from '@angular/core';
-import { LAB_OPTIONS } from './lab-options';
-import { LabRumCredentialsProvider } from './lab-rum-credentials.provider';
+import { LabRun } from './lab-run.service';
 import { LabSettingLinkComponent } from './lab-setting-link.component';
 
 /**
@@ -27,21 +26,22 @@ import { LabSettingLinkComponent } from './lab-setting-link.component';
   `
 })
 export class LabStoppedComponent {
-  private readonly noop = inject(LAB_OPTIONS).destination === 'noop';
-  private readonly startup = inject(LabRumCredentialsProvider).startup;
+  private readonly options = inject(LabRun).options;
 
   protected readonly why = computed(() => {
-    if (this.noop) {
+    const { destination, rum } = this.options();
+    if (destination === 'noop') {
       return {
         text: 'The destination is noop: nothing reaches RUM.',
         setting: 'start.destination'
       };
     }
-    // How the mock broker answered this page load.
-    const mode = this.startup()?.mode;
-    return mode === 'null' || mode === 'invalid'
-      ? { text: 'RUM is off for this page load.', setting: 'rum.mode' }
-      : mode === 'fail'
+    if (destination === 'custom') {
+      return null;
+    }
+    return rum.mode === 'null' || rum.mode === 'invalid'
+      ? { text: 'RUM is off in this run.', setting: 'rum.mode' }
+      : rum.mode === 'fail'
         ? { text: "RUM hasn't started: its broker fails.", setting: 'rum.mode' }
         : null;
   });

@@ -3,18 +3,14 @@ import {
   Component,
   computed,
   inject,
-  input,
-  signal
+  input
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  UwtTelemetryMonitor,
-  UwtTelemetryObservedEvent
-} from '@absaoss-cps/ngx-ui-watchtower';
+import { UwtTelemetryObservedEvent } from '@absaoss-cps/ngx-ui-watchtower';
+import { LabActivity } from './lab-activity.service';
 import { LabOffComponent } from './lab-off.component';
+import { LabReturnPage } from './lab-return-page';
 import { LabSettingLinkComponent } from './lab-setting-link.component';
 import { LabStoppedComponent } from './lab-stopped.component';
-import { labArrivals, LabWire } from './lab-wire.service';
 
 /** How many of the page's latest events are listed. */
 const LISTED = 8;
@@ -54,9 +50,8 @@ function nameOf(event: UwtTelemetryObservedEvent): string {
 
 /**
  * A page's results, beside its actions: the page's own readouts, projected,
- * then what the page has sent since it opened, each ticked once the lab's
- * mock backend has it ({@link labArrivals}). The latest change is said in a
- * polite live region.
+ * then what the page has sent, each ticked once the lab's mock backend has
+ * it. The latest change is said in a polite live region.
  */
 @Component({
   selector: 'lab-results',
@@ -73,7 +68,7 @@ function nameOf(event: UwtTelemetryObservedEvent): string {
       <p>Nothing yet.</p>
     } @else {
       <ol class="lab-results__sent">
-        @for (item of items(); track item.sequence) {
+        @for (item of items(); track item.id) {
           <li>
             <span class="lab-results__kind">{{ item.kind }}</span>
             <span class="lab-results__name" [title]="item.name">{{
@@ -101,22 +96,22 @@ export class LabResultsComponent {
   /** The debug flag for what the page sends, by its id; none to leave it out. */
   readonly console = input<string>();
 
-  private readonly wire = inject(LabWire);
-  private readonly sent = signal<readonly UwtTelemetryObservedEvent[]>([]);
-
-  /** Whether the mock backend has an event. */
-  private readonly arrived = computed(() =>
-    labArrivals(this.wire.rum(), this.wire.custom(), this.wire.logs())
-  );
+  private readonly activity = inject(LabActivity);
+  private readonly page = inject(LabReturnPage).page;
 
   protected readonly items = computed(() => {
-    const arrived = this.arrived();
-    return this.sent().map((event) => ({
-      sequence: event.sequence,
-      kind: KIND[event.kind],
-      name: nameOf(event),
-      received: arrived(event)
-    }));
+    const arrived = this.activity.arrived();
+    const { path } = this.page();
+    return this.activity
+      .events()
+      .filter(({ page }) => page === path)
+      .slice(0, LISTED)
+      .map(({ id, event }) => ({
+        id,
+        kind: KIND[event.kind],
+        name: nameOf(event),
+        received: arrived(event)
+      }));
   });
 
   /** The latest event and where it is, for screen readers. */
@@ -126,12 +121,4 @@ export class LabResultsComponent {
       ? `${latest.kind} ${latest.name}: ${latest.received ? 'received' : 'sent'}.`
       : '';
   });
-
-  constructor() {
-    inject(UwtTelemetryMonitor)
-      .events$.pipe(takeUntilDestroyed())
-      .subscribe((event) =>
-        this.sent.update((sent) => [event, ...sent].slice(0, LISTED))
-      );
-  }
 }

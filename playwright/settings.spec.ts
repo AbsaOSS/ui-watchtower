@@ -1,5 +1,4 @@
 import {
-  applyAndReload,
   expect,
   expectChanged,
   LogRecord,
@@ -8,6 +7,7 @@ import {
   openLab,
   Page,
   press,
+  reload,
   sessionStarted,
   settingsSection,
   test
@@ -47,10 +47,6 @@ const shown = (page: Page, label: string) =>
     .locator('cps-select', { hasText: label })
     .locator('[data-testid="cps-select-selected-value"]');
 
-/** The bar listing the changes not applied yet. */
-const pending = (page: Page) =>
-  page.getByRole('region', { name: 'Changes not applied' });
-
 /** The library's settings as JSON, in their own section. */
 async function json(page: Page) {
   await settingsSection(page, 'Configuration as JSON');
@@ -73,9 +69,6 @@ async function onlyLog(backend: {
 
 /** Settings, over the page it was opened from. */
 const sheet = (page: Page) => page.locator('.lab-sheet');
-
-/** The question before Settings closes with changes not applied. */
-const question = (page: Page) => page.getByRole('dialog');
 
 const gear = (page: Page) =>
   page
@@ -103,20 +96,14 @@ test("Settings opens from the header's Settings icon, over the page it was opene
   await expect(nav).toHaveAttribute('inert', '');
   await expect(nav.locator('li a[aria-current="page"]')).toHaveText('Logging');
 
-  // Closing would drop a change not applied: it asks first.
+  // Changed and loaded again, it still closes back to Logging.
   await choose(page, 'Minimum level', 'warn');
-  const close = page.getByRole('button', { name: 'Back to Logging' });
-  await close.click();
-  await expect(question(page)).toContainText('1 change not applied');
-  await expect(question(page)).toContainText('Logging › Minimum level');
-  await press(page, 'Keep editing');
-  await expect(question(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/settings\/logging/);
-
-  // Applied, the page reloads, and still closes back to Logging.
-  await applyAndReload(page);
-  await close.click();
-  await expect(page).toHaveURL(/\/logging\?destination=noop&logging\./);
+  await expect(page).toHaveURL(/[?&]logging\.minLevel=warn$/);
+  await reload(page);
+  await page.getByRole('button', { name: 'Back to Logging' }).click();
+  await expect(page).toHaveURL(
+    /\/logging\?destination=noop&logging\.minLevel=warn$/
+  );
   await expect(page.getByRole('main').locator('h1').first()).toHaveText(
     'Logging'
   );
@@ -204,7 +191,7 @@ test('an Explore page leads to its settings without leaving Explore', async ({
   await expect(page).toHaveURL(/\/wire$/);
 });
 
-test("the header's Settings button toggles it, and every way out asks before dropping changes not applied", async ({
+test("the header's Settings button toggles it, and every way out keeps what was changed, unasked", async ({
   page
 }) => {
   await openLab(page, 'logging?destination=noop');
@@ -220,68 +207,61 @@ test("the header's Settings button toggles it, and every way out asks before dro
   await expect(sheet(page)).toHaveCount(0);
   await expect(icon).toHaveAttribute('aria-pressed', 'false');
 
-  await icon.click();
-  await choose(page, 'Minimum level', 'warn');
-  await settingsSection(page, 'Overview');
-  // Back within Settings leaves nothing behind: the next Back leaves it.
-  await page.goBack();
-  await expect(page).toHaveURL(/\/settings\/logging\?destination=noop$/);
-
-  const ways = [
-    () => icon.click(),
-    () => home.click(),
-    () => page.goBack(),
-    async () => {
-      const inspector = page.locator('.lab-header-button');
-      await inspector.focus();
-      await noTooltip(page);
-      await inspector.press('Escape');
-    }
+  const ways: [string, () => Promise<unknown>, RegExp][] = [
+    ['warn', () => icon.click(), /\/logging\?/],
+    ['error', () => home.click(), /\/explore\?/],
+    [
+      'warn',
+      async () => {
+        await settingsSection(page, 'Overview');
+        // Back within Settings first, then out of it.
+        await page.goBack();
+        await expect(page).toHaveURL(/\/settings\/logging\?/);
+        await page.goBack();
+      },
+      /\/logging\?/
+    ],
+    [
+      'error',
+      async () => {
+        const inspector = page.locator('.lab-header-button');
+        await inspector.focus();
+        await noTooltip(page);
+        await inspector.press('Escape');
+      },
+      /\/logging\?/
+    ]
   ];
-  for (const leave of ways) {
+  for (const [level, leave, to] of ways) {
+    await openLab(page, 'logging?destination=noop');
+    await icon.click();
+    await expect(icon).toHaveAttribute('aria-pressed', 'true');
+    await choose(page, 'Minimum level', level);
     await leave();
-    await expect(question(page).getByRole('heading')).toHaveText(
-      'Close Settings with 1 change not applied?'
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(page).toHaveURL(to);
+    await expect(page).toHaveURL(
+      new RegExp(`\\?destination=noop&logging\\.minLevel=${level}$`)
     );
-    await press(page, 'Keep editing');
-    await expect(question(page)).toHaveCount(0);
-    await expect(page).toHaveURL(/\/settings\/logging\?destination=noop$/);
-    await expect(pending(page)).toBeVisible();
+    await expect(page.locator('.lab-changed')).toHaveText(/2\s*$/);
   }
-  await expect(icon).toHaveAttribute('aria-pressed', 'true');
-
-  // Told to discard, Back leaves, to the page before Settings.
-  await page.goBack();
-  await press(page, 'Discard and close');
-  await expect(sheet(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/logging\?destination=noop$/);
-  await expect(page.getByRole('main').locator('h1').first()).toHaveText(
-    'Logging'
-  );
 });
 
-test('Settings closes with its changes applied, to where the way out leads', async ({
+test('JSON being typed is still there after leaving Settings, and after a reload', async ({
   page
 }) => {
-  await openLab(page, 'bi');
-  await gear(page).click();
-  await settingsSection(page, 'Logging');
-  await choose(page, 'Minimum level', 'warn');
-  await page.locator('.lab-header .lab-home').click();
-  await press(page, 'Apply and close');
-  await expect(page).toHaveURL(/\/explore\?logging\.minLevel=warn$/);
-  await expect(page.locator('html[data-lab-ready]')).toHaveCount(1);
-  await expect(sheet(page)).toHaveCount(0);
-
-  // What can't be applied isn't: Settings stays, and says why.
   await openLab(page, 'settings/json');
-  await page.getByRole('textbox', { name: 'Settings (JSON)' }).fill('[1, 2]');
+  const text = page.getByRole('textbox', { name: 'Settings (JSON)' });
+  await text.fill('{ "bi": { "dedup');
+  await expect(sheet(page)).toContainText('Not applied. Not a JSON object.');
   await gear(page).click();
-  await press(page, 'Apply and close');
-  await expect(pending(page).getByRole('alert')).toContainText(
-    'Not a JSON object.'
-  );
-  await expect(page).toHaveURL(/\/settings\/json$/);
+  await expect(sheet(page)).toHaveCount(0);
+  await navigate(page, 'Settings');
+  await settingsSection(page, 'Configuration as JSON');
+  await expect(text).toHaveValue('{ "bi": { "dedup');
+  await reload(page);
+  await expect(text).toHaveValue('{ "bi": { "dedup');
+  await expect(sheet(page)).toContainText('Not applied. Not a JSON object.');
 });
 
 test('opening Settings focuses its title, and closing it the button that opened it', async ({
@@ -413,7 +393,7 @@ test('beside a docked Event Inspector, Settings keeps to the room the lab has le
     .toBe(true);
 });
 
-test('above an Event Inspector docked at the bottom, Settings ends before it, its changes in reach', async ({
+test('above an Event Inspector docked at the bottom, Settings ends before it, its settings in reach', async ({
   page
 }) => {
   await page.addInitScript(() =>
@@ -433,8 +413,8 @@ test('above an Event Inspector docked at the bottom, Settings ends before it, it
       return over.y + over.height < status.y;
     })
     .toBe(true);
-  await pending(page).getByRole('button', { name: 'Discard' }).click();
-  await expect(pending(page)).toHaveCount(0);
+  await press(page, 'Reset Mirror errors to RUM to the lab default');
+  await expect(page.locator('.lab-changed')).toHaveCount(0);
 });
 
 test('in a very short window, as when zoomed in, every setting can still be reached', async ({
@@ -443,11 +423,12 @@ test('in a very short window, as when zoomed in, every setting can still be reac
   await page.setViewportSize({ width: 320, height: 256 });
   await openLab(page, 'settings/logging');
   await toggle(page, 'Mirror errors to RUM');
-  await expect(pending(page)).toBeVisible();
   for (const setting of [
     page.getByRole('combobox', { name: 'Minimum level' }),
     page.locator('.lab-field', { hasText: 'Redact log values' }).locator('p'),
-    page.getByRole('button', { name: 'Apply and reload' })
+    page.getByRole('button', {
+      name: 'Reset Mirror errors to RUM to the lab default'
+    })
   ]) {
     await setting.first().scrollIntoViewIfNeeded();
     // Not 1: part of a pixel may be cut off.
@@ -488,7 +469,7 @@ test("Settings' list of sections looks as the lab's nav does: its lettering, and
   expect(await look('.lab-settings__nav li a:not(.active)')).toEqual(link);
 });
 
-test('each section of Settings is a page of its own, listed by area, saying how it applies', async ({
+test('each section of Settings is a page of its own, listed by area, saying where it is kept', async ({
   page
 }) => {
   await openLab(page, 'settings?destination=noop');
@@ -518,36 +499,27 @@ test('each section of Settings is a page of its own, listed by area, saying how 
   await settingsSection(page, 'Logging');
   await expect(page).toHaveURL(/\/settings\/logging\?destination=noop$/);
   await expect(page).toHaveTitle('Logging · Settings · UI Watchtower Lab');
-  await expect(main).toContainText('In the URL · applies on reload');
+  const kept = main.locator('.lab-settings__kept');
+  await expect(kept).toHaveText('In the URL');
   await settingsSection(page, 'RUM broker');
-  await expect(main).toContainText(
-    "On the lab's server, for every tab · applies on reload"
-  );
+  await expect(kept).toHaveText('In the URL');
   await settingsSection(page, 'Debug flags');
-  await expect(main).toContainText(
-    'In this browser, where the library reads them · applies at once'
+  await expect(kept).toHaveText(
+    'In this browser, where the library reads them'
   );
 });
 
-test('changes wait in one bar across the sections, marked in their list, until discarded', async ({
+test('changes across the sections are counted in their list, and all reset in the Overview, which can be undone', async ({
   page
 }) => {
   await openLab(page, 'settings/logging');
-  const bar = pending(page);
-  await expect(bar).toHaveCount(0);
-
   await choose(page, 'Minimum level', 'warn');
-  await expect(bar).toContainText('1 change not applied');
-  await expect(bar).toContainText('Logging › Minimum level');
   await settingsSection(page, 'Scenarios');
   await toggle(page, 'Lifecycle step events');
-  await expect(bar).toContainText('2 changes not applied');
   const sections = page.getByRole('navigation', { name: 'Settings sections' });
+  await expect(sections.getByRole('link', { name: /modified/ })).toHaveCount(2);
   await expect(
-    sections.getByRole('link', { name: /changes not applied/ })
-  ).toHaveCount(2);
-  await expect(
-    sections.getByRole('link', { name: 'Logging (changes not applied)' })
+    sections.getByRole('link', { name: 'Logging (1 modified)' })
   ).toBeVisible();
 
   // Kept while the sections change.
@@ -556,49 +528,63 @@ test('changes wait in one bar across the sections, marked in their list, until d
     'warn — warnings and errors'
   );
 
-  await bar.getByRole('link', { name: 'Review' }).click();
+  await settingsSection(page, 'Overview');
   const review = page.locator('lab-settings-overview');
-  await expect(review.locator('h1')).toHaveText('Overview');
-  await expect(review).toContainText('Logging › Minimum level');
-  await expect(review).toContainText('log → warn');
-  await expect(review).toContainText('Scenarios › Lifecycle step events');
-  await expect(review).toContainText('off → on');
+  const both = [
+    'Logging › Minimum level',
+    'log → warn',
+    'Scenarios › Lifecycle step events',
+    'off → on'
+  ];
+  for (const text of both) {
+    await expect(review).toContainText(text);
+  }
 
-  await press(page, 'Discard');
-  await expect(bar).toHaveCount(0);
-  await expect(review).toContainText('Nothing');
+  await press(page, "Reset all to the lab's defaults");
+  await expect(review.getByRole('status')).toHaveText(
+    "Every setting is back at the lab's default."
+  );
   await settingsSection(page, 'Logging');
   await expect(shown(page, 'Minimum level')).toHaveText('log — everything');
+
+  await settingsSection(page, 'Overview');
+  await press(page, 'Undo');
+  for (const text of both) {
+    await expect(review).toContainText(text);
+  }
+  await expect(page).toHaveURL(
+    /\?logging\.minLevel=warn&scenarios\.emitLifecycleEvents=true$/
+  );
 });
 
 test('a setting set back as it was is no change', async ({ page }) => {
   await openLab(page, 'settings/scenarios');
   await toggle(page, 'Lifecycle step events');
-  await expect(pending(page)).toBeVisible();
+  await expectChanged(page, ['Lifecycle step events: on']);
   await toggle(page, 'Lifecycle step events');
-  await expect(pending(page)).toHaveCount(0);
+  await expectChanged(page, []);
+  await expect(page).toHaveURL(/\/settings\/scenarios$/);
 });
 
-test("JSON that isn't an object: its controls say why they're off, and Apply's bar shows the way to fix it", async ({
+test("JSON that isn't an object doesn't apply, says why, and leaves the controls as they are", async ({
   page
 }) => {
-  await openLab(page, 'settings/json');
-  await page.getByRole('textbox', { name: 'Settings (JSON)' }).fill('[1, 2]');
+  await openLab(page, 'settings/json?logging.minLevel=warn');
+  const text = page.getByRole('textbox', { name: 'Settings (JSON)' });
+  await text.fill('[1, 2]');
+  await expect(sheet(page)).toContainText('Not applied. Not a JSON object.');
   await settingsSection(page, 'Logging');
-  await expect(page.locator('lab-settings-section')).toContainText(
-    "These controls are off while the JSON in Configuration as JSON isn't an object."
+  await expect(shown(page, 'Minimum level')).toHaveText(
+    'warn — warnings and errors'
   );
+  await expectChanged(page, ['Minimum level: warn']);
 
-  await press(page, 'Apply and reload');
-  const problem = pending(page).getByRole('alert');
-  await expect(problem).toContainText(
-    'Configuration as JSON: Not a JSON object.'
-  );
-  await problem.getByRole('link', { name: 'Configuration as JSON' }).click();
-  await expect(page.getByRole('main').locator('h1').first()).toHaveText(
-    'Configuration as JSON'
-  );
-  await expect(page.locator('.lab-changed')).toHaveCount(0);
+  // A control still works, and the JSON follows it.
+  await choose(page, 'Minimum level', 'error');
+  await expectChanged(page, ['Minimum level: error']);
+  await settingsSection(page, 'Configuration as JSON');
+  await expect(text).toHaveValue(/"minLevel": "error"/);
+  await expect(sheet(page)).not.toContainText('Not applied.');
 });
 
 test('on a narrow screen, the sections of Settings fold into a picker', async ({
@@ -628,7 +614,7 @@ test('on a narrow screen, the sections of Settings fold into a picker', async ({
   );
 });
 
-test("a setting other than the lab's default is marked, with its default and a Reset that waits to be applied", async ({
+test("a setting other than the lab's default is marked, with its default and a Reset that applies at once", async ({
   page
 }) => {
   await openLab(page, 'settings/bi-events', { bi: { dedupWindowMs: 0 } });
@@ -646,30 +632,19 @@ test("a setting other than the lab's default is marked, with its default and a R
       name: 'Reset BI dedup window, ms to the lab default'
     })
     .click();
-  await expect(field).toContainText('Not applied');
-  // The control shows what the next load will have: the lab's default.
   await expect(field.locator('input')).toHaveValue('400');
-  await expect(pending(page)).toContainText('BI events › BI dedup window, ms');
-  await field.getByRole('button', { name: 'Undo BI dedup window, ms' }).click();
-  await expect(pending(page)).toHaveCount(0);
-  await expect(field).toContainText('Modified');
-  await expect(field.locator('input')).toHaveValue('0');
-
-  await field.getByRole('button', { name: /^Reset/ }).click();
-  await applyAndReload(page);
+  await expect(field).not.toContainText('Modified');
+  // The button is gone: the focus is in the setting's control.
+  await expect(field.locator('input')).toBeFocused();
   await expect(page.locator('.lab-changed')).toHaveCount(0);
-  await expect(
-    page.locator('.lab-field', { hasText: 'BI dedup window' })
-  ).not.toContainText('Modified');
+  await expect(page).toHaveURL(/\/settings\/bi-events$/);
 });
 
-test("the overview lists what differs from the lab's defaults: a debug flag resets at once, the rest wait to be applied", async ({
-  page,
-  backend
+test("the overview lists what differs from the lab's defaults, by where it is kept, each with a Reset", async ({
+  page
 }) => {
-  await backend.setBrokerMode('null');
   await page.addInitScript(() => localStorage.setItem('debugBI', 'true'));
-  await openLab(page, 'settings?destination=noop', {
+  await openLab(page, 'settings?destination=noop&rum.mode=null', {
     logging: { minLevel: 'warn' }
   });
   const review = page.locator('lab-settings-overview');
@@ -690,10 +665,13 @@ test("the overview lists what differs from the lab's defaults: a debug flag rese
   }
   // By where each is kept, so it's plain what a link carries.
   const places: [string, string[]][] = [
-    ['In the URL', ['Delivery › Destination', 'Logging › Minimum level']],
     [
-      "On the lab's server, for every tab",
-      ['RUM broker › Answer /rum/init with']
+      'In the URL',
+      [
+        'Delivery › Destination',
+        'Logging › Minimum level',
+        'RUM broker › Answer /rum/init with'
+      ]
     ],
     ['In this browser, where the library reads them', ['Debug flags › debugBI']]
   ];
@@ -710,26 +688,22 @@ test("the overview lists what differs from the lab's defaults: a debug flag rese
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('debugBI')))
     .toBeNull();
-  await expect(pending(page)).toHaveCount(0);
 
   await modified
     .getByRole('button', { name: 'Reset Destination to the lab default' })
     .click();
-  const waiting = review.locator('.lab-card', { hasText: 'Not applied yet' });
-  await expect(waiting).toContainText('Delivery › Destination');
-  await expect(waiting).toContainText('noop → rum');
-  await waiting.getByRole('button', { name: 'Undo Destination' }).click();
-  await expect(pending(page)).toHaveCount(0);
+  await expect(modified).not.toContainText('Destination');
+  await expect(modified.getByRole('listitem')).toHaveCount(2);
+  await expect.poll(() => new URL(page.url()).search).not.toContain('noop');
 });
 
 test("the mock broker's answer, other than its default, is marked in its sections", async ({
-  page,
-  backend
+  page
 }) => {
-  await backend.setBrokerMode('null');
-  await backend.setTelemetries(['errors']);
-  await backend.setBrokerConfig({ sessionSampleRate: 0.5 });
-  await openLab(page, 'settings/rum-broker');
+  await openLab(page, 'settings/rum-broker?rum.mode=null', {
+    rum: { telemetries: ['errors'] },
+    broker: { sessionSampleRate: 0.5 }
+  });
   await expect(
     page.locator('.lab-field', { hasText: 'Answer /rum/init with' })
   ).toContainText('Lab default: ok');
@@ -859,50 +833,49 @@ test('Settings applies an overlay, shows it in effect, and goes back', async ({
   await page
     .getByRole('textbox', { name: 'Settings (JSON)' })
     .fill('{ "bi": { "dedupWindowMs": 0 } }');
-  await applyAndReload(page);
   await expect(changed).toHaveText(/settings:\s+1\s*$/);
   await expect(await effective(page)).toContainText('"dedupWindowMs": 0');
 
   await settingsSection(page, 'Overview');
   await press(page, "Reset all to the lab's defaults");
-  await applyAndReload(page);
   await expect(changed).toHaveCount(0);
   await expect(await effective(page)).toContainText('"dedupWindowMs": 400');
 });
 
-test("Reset all puts every setting back to the lab's default, to apply with the rest, a debug flag at once", async ({
-  page,
-  backend
+test("Reset all puts every setting back to the lab's default at once, and Undo brings them back", async ({
+  page
 }) => {
-  await backend.setBrokerMode('null');
-  await openLab(page, 'settings/debug-flags?destination=noop', {
+  const debugBI = () =>
+    page.evaluate(() => localStorage.getItem('debugBI') === 'true');
+  const address = '?destination=noop&rum.mode=null&logging.minLevel=warn';
+  await openLab(page, 'settings/debug-flags?destination=noop&rum.mode=null', {
     logging: { minLevel: 'warn' }
   });
   await toggle(page, 'debugBI');
   await settingsSection(page, 'Overview');
 
   await press(page, "Reset all to the lab's defaults");
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem('debugBI')))
-    .toBeNull();
-  for (const change of [
-    'Delivery › Destination',
-    'Logging › Minimum level',
-    'RUM broker › Answer /rum/init with'
-  ]) {
-    await expect(pending(page)).toContainText(change);
-  }
+  await expect.poll(() => new URL(page.url()).search).toBe('');
+  expect(await debugBI()).toBe(false);
+  await expect(page.locator('.lab-changed')).toHaveCount(0);
+  const list = page.locator('lab-settings-overview .lab-card', {
+    hasText: "Different from the lab's defaults"
+  });
+  await expect(list).toContainText(
+    "Every setting is back at the lab's default."
+  );
 
-  await applyAndReload(page);
-  expect(new URL(page.url()).search).toBe('');
-  expect((await backend.state()).brokerMode).toBe('ok');
-  await expect(
-    page
-      .locator('lab-settings-overview .lab-card', {
-        hasText: "Different from the lab's defaults"
-      })
-      .getByText('Nothing')
-  ).toBeVisible();
+  await press(page, 'Undo');
+  await expect(list.getByRole('listitem')).toHaveCount(4);
+  await expect.poll(() => new URL(page.url()).search).toBe(address);
+  expect(await debugBI()).toBe(true);
+
+  // Loaded again, there is nothing to bring back.
+  await press(page, "Reset all to the lab's defaults");
+  await expect.poll(() => new URL(page.url()).search).toBe('');
+  await reload(page);
+  await expect(list).toContainText('Nothing: the lab runs as it does');
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
 });
 
 test('Settings checks the overlay against the library: no unknown setting, no wrong type', async ({
@@ -913,24 +886,21 @@ test('Settings checks the overlay against the library: no unknown setting, no wr
   const settings = page.locator('lab-settings-page');
 
   await overlay.fill('{ "bi": { "dedupWindow": 0 } }');
-  await press(page, 'Apply and reload');
   await expect(settings).toContainText(`"bi.dedupWindow" isn't a setting`);
 
   await overlay.fill('{ "bi": { "dedupWindowMs": "0" } }');
-  await press(page, 'Apply and reload');
   await expect(settings).toContainText(
     '"bi.dedupWindowMs" should be a number.'
   );
 
   await overlay.fill('{ "scenario": {} }');
-  await press(page, 'Apply and reload');
   await expect(settings).toContainText(`"scenario" isn't a section`);
 
   // Own settings only: what every object inherits is none.
   await overlay.fill('{ "toString": {} }');
-  await press(page, 'Apply and reload');
   await expect(settings).toContainText(`"toString" isn't a section`);
-  // Never applied.
+  // Never applied, past the pause in which what is typed does.
+  await page.waitForTimeout(600);
   await expect(page.locator('.lab-changed')).toHaveCount(0);
 });
 
@@ -941,8 +911,6 @@ test('Settings checks types against the library, not a wrong value in effect', a
   const overlay = page.getByRole('textbox', { name: 'Settings (JSON)' });
 
   await overlay.fill('{ "bi": { "dedupWindowMs": 600 } }');
-  await press(page, 'Apply and reload');
-  // Applied: the page reloads with it.
   await expect
     .poll(() => new URL(page.url()).search)
     .toBe('?bi.dedupWindowMs=600');
@@ -964,7 +932,6 @@ test('Settings controls write the common options into the overlay', async ({
   await expect(overlay).toHaveValue(/"emitLifecycleEvents": true/);
   await expect(overlay).toHaveValue(/"dedupWindowMs": 250/);
 
-  await applyAndReload(page);
   const readout = await effective(page);
   await expect(readout).toContainText('"emitLifecycleEvents": true');
   await expect(readout).toContainText('"dedupWindowMs": 250');
@@ -1048,8 +1015,9 @@ test('scenarios turned off in Settings send nothing, and their page says so, whi
 }) => {
   await openLab(page, 'settings/scenarios');
   await toggle(page, 'Scenarios (scenarios.enabled)');
-  await applyAndReload(page);
-  expect(new URL(page.url()).search).toBe('?scenarios.enabled=false');
+  await expect
+    .poll(() => new URL(page.url()).search)
+    .toBe('?scenarios.enabled=false');
 
   await navigate(page, 'Scenarios');
   await expect(
@@ -1194,7 +1162,7 @@ test('redact: false for logging stops its value scan only; BI still scans, and k
   );
 });
 
-test('Settings sets the startup options, and applying them reloads with them', async ({
+test('Settings sets the startup options, in the address too', async ({
   page
 }) => {
   await openLab(page, 'settings/delivery');
@@ -1204,17 +1172,14 @@ test('Settings sets the startup options, and applying them reloads with them', a
   await settingsSection(page, 'Event Inspector');
   await choose(page, 'Availability', 'no shortcut');
 
-  // Nothing changes until applied.
-  expect(new URL(page.url()).searchParams.get('destination')).toBeNull();
-
-  await press(page, 'Apply and reload');
-  await expect(page).toHaveURL(/destination=noop/);
-
+  await expect(page).toHaveURL(/inspector=noshortcut/);
   const params = new URL(page.url()).searchParams;
-  expect(params.get('destination')).toBe('noop');
-  expect(params.get('channel')).toBe('shared');
-  expect(params.get('inspector')).toBe('noshortcut');
-  expect(params.get('telemetry')).toBe('off');
+  expect(Object.fromEntries(params)).toEqual({
+    destination: 'noop',
+    channel: 'shared',
+    inspector: 'noshortcut',
+    telemetry: 'off'
+  });
   await expectChanged(page, [
     'Destination: noop',
     'Telemetry: off',
@@ -1259,8 +1224,6 @@ test("every area's settings are controls in its section, and apply together as s
   await expect(overlay).toHaveValue(/"minLevel": "warn"/);
   await expect(overlay).toHaveValue(/"captureBeforeOpen": 5/);
   await expect(overlay).toHaveValue(/"logBatching": true/);
-
-  await applyAndReload(page);
 
   const readout = await effective(page);
   for (const line of [
@@ -1320,8 +1283,6 @@ test('redaction lists are picked from, and written as lines of RegExp sources', 
   );
   await expect(overlay).toHaveValue(/"extraValuePatterns": \[\s*"ORD-\\\\d\+"/);
 
-  await applyAndReload(page);
-
   const readout = await effective(page);
   await expect(readout).toContainText('"email"');
   await expect(readout).not.toContainText('"ipv4"');
@@ -1349,7 +1310,6 @@ test('loggers each have a level, added and removed one at a time', async ({
     /"levels": \{\s*"orders": "error"\s*\}/
   );
 
-  await applyAndReload(page);
   const readout = await effective(page);
   await expect(readout).toContainText('"orders": "error"');
   await expect(readout).not.toContainText('"noisy"');
@@ -1370,7 +1330,6 @@ test("the Event Inspector's shortcuts are listed, removed and added", async ({
     /"shortcuts": \[\s*\{\s*"code": "F9"\s*\}\s*\]/
   );
 
-  await applyAndReload(page);
   const inspector = page.locator('uwt-inspector');
   await page.keyboard.down('Shift');
   await page.keyboard.press('KeyE');
@@ -1426,7 +1385,6 @@ for (const { os, userAgent, ctrl, all } of [
       await expect(
         page.getByRole('button', { name: `Remove shortcut ${ctrl}+H` })
       ).toBeVisible();
-      await applyAndReload(page);
 
       await navigate(page, 'Event Inspector');
       const main = page.getByRole('main');
@@ -1489,7 +1447,6 @@ test("the application's identity is set from the page", async ({ page }) => {
   await fill(page, 'Application name', 'acme-shop');
   await fill(page, 'Environment', 'qa');
   await fill(page, 'Version', '2.3.4');
-  await applyAndReload(page);
 
   const readout = await effective(page);
   await expect(readout).toContainText('"application": "acme-shop"');
@@ -1497,10 +1454,15 @@ test("the application's identity is set from the page", async ({ page }) => {
   await expect(readout).toContainText('"version": "2.3.4"');
 });
 
-test("the mock broker's app monitor settings are controls, and apply with the rest", async ({
-  page,
-  backend
+test("the mock broker's app monitor settings are controls, and RUM starts again with them", async ({
+  page
 }) => {
+  let given: Record<string, unknown> = {};
+  page.on('response', async (r) => {
+    if (new URL(r.url()).pathname === '/rum/init') {
+      given = (await r.json()).config;
+    }
+  });
   await openLab(page, 'settings/app-monitor');
   const config = page.getByRole('textbox', {
     name: 'Laid over the app monitor config (JSON)'
@@ -1521,17 +1483,13 @@ test("the mock broker's app monitor settings are controls, and apply with the re
     .fill('^/shop\n^/cart');
 
   // Each control writes into the overlay, which shows it.
-  await expect(config).toHaveValue(/"sessionSampleRate":0.5/);
+  await expect(config).toHaveValue(/"sessionSampleRate": 0.5/);
   await expect(config).toHaveValue(
-    /"pagesToInclude":\["\^\/shop","\^\/cart"\]/
+    /"pagesToInclude": \[\s*"\^\/shop",\s*"\^\/cart"\s*\]/
   );
-  // Nothing is set until applied.
-  expect((await backend.state()).brokerConfig).toEqual({});
-
-  await press(page, 'Apply and reload');
   await expect
-    .poll(async () => (await backend.state()).brokerConfig)
-    .toEqual({
+    .poll(() => given)
+    .toMatchObject({
       sessionSampleRate: 0.5,
       sessionEventLimit: 25,
       dispatchInterval: 500,
@@ -1631,8 +1589,6 @@ test('in-app links keep the startup options, and so does applying an overlay', a
   await navigate(page, 'Settings');
   expect(new URL(page.url()).searchParams.get('destination')).toBe('noop');
   await (await json(page)).fill('{ "bi": { "dedupWindowMs": 0 } }');
-  expect(new URL(page.url()).searchParams.get('destination')).toBe('noop');
-  await press(page, 'Apply and reload');
 
   await expect(page.locator('.lab-changed')).toHaveText(/settings:\s+2\s*$/);
   expect(new URL(page.url()).searchParams.get('destination')).toBe('noop');

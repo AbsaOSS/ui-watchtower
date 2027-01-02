@@ -1,11 +1,24 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input
+} from '@angular/core';
 import { CpsButtonComponent } from 'cps-ui-kit';
-import { LabSettingsEntry } from './lab-settings-draft.service';
+import { LabSettings } from './lab-settings.service';
+
+/** Puts the focus in a setting's control, its first when it has several. */
+export function labFocusControl(field: Element | null): void {
+  field
+    ?.querySelector<HTMLElement>('input, textarea, [role="combobox"], button')
+    ?.focus({ preventScroll: true });
+}
 
 /**
- * Under a setting's control, where it stands: changed and not applied yet,
- * with Undo; or otherwise than the lab's default, with the default and a
- * Reset. Nothing while it is as applied, and as by default.
+ * Under a setting's control, while it is other than the lab's default: that
+ * default, and a Reset.
  */
 @Component({
   selector: 'lab-setting-state',
@@ -13,17 +26,7 @@ import { LabSettingsEntry } from './lab-settings-draft.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'lab-setting-state' },
   template: `
-    @if (change(); as change) {
-      <span class="lab-setting-state__tag lab-setting-state__tag--pending"
-        >Not applied</span
-      >
-      <cps-button
-        type="borderless"
-        size="xsmall"
-        label="Undo"
-        [ariaLabel]="'Undo ' + change.label"
-        (clicked)="change.revert()" />
-    } @else if (modified(); as modified) {
+    @if (modified(); as modified) {
       <span class="lab-setting-state__tag">Modified</span>
       <span class="lab-setting-state__default"
         >Lab default: {{ modified.from }}</span
@@ -33,13 +36,24 @@ import { LabSettingsEntry } from './lab-settings-draft.service';
         size="xsmall"
         label="Reset"
         [ariaLabel]="'Reset ' + modified.label + ' to the lab default'"
-        (clicked)="modified.revert()" />
+        (clicked)="reset()" />
     }
   `
 })
 export class LabSettingStateComponent {
-  /** The setting's change not applied yet, if it has one. */
-  readonly change = input<LabSettingsEntry>();
-  /** How it differs from the lab's default, if it does. */
-  readonly modified = input<LabSettingsEntry>();
+  /** The setting, by its id. */
+  readonly setting = input.required<string>();
+
+  private readonly settings = inject(LabSettings);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  protected readonly modified = computed(() =>
+    this.settings.modifiedById().get(this.setting())
+  );
+
+  protected reset(): void {
+    this.settings.set(this.setting(), undefined);
+    // Its button goes: the focus stays with the setting.
+    labFocusControl(this.host.nativeElement.parentElement);
+  }
 }

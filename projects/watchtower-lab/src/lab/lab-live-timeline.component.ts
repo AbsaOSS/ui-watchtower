@@ -55,10 +55,15 @@ function ending(
         note: `Nobody ended it within ${timeoutMs / 1000} s, so the library did.`
       };
     default:
-      return {
-        title: `Cancelled ${after}`,
-        note: 'It is recorded as abandoned.'
-      };
+      return record.metadata?.abandonedBy === 'page-hidden'
+        ? {
+            title: `Abandoned ${after}`,
+            note: 'The page went away while it ran, so the library ended it.'
+          }
+        : {
+            title: `Cancelled ${after}`,
+            note: 'It is recorded as abandoned.'
+          };
   }
 }
 
@@ -254,7 +259,7 @@ export class LabLiveTimelineComponent {
         delivery:
           state === 'open'
             ? ''
-            : this.live.sentSteps().has(labStepKey(step))
+            : this.live.sentSteps().includes(labStepKey(step))
               ? 'Event sent'
               : 'Goes with the final event',
         notes: notes(step)

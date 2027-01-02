@@ -1,8 +1,9 @@
-import { Injectable, signal } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import {
   UwtRumBootstrap,
   UwtRumCredentialsProvider
 } from '@absaoss-cps/ngx-ui-watchtower/rum';
+import { LAB_OPTIONS } from './lab-options';
 import { labSentOnServer } from './lab-server-sends';
 
 /**
@@ -29,41 +30,35 @@ const telemetryOptions = (origin: string): Record<string, object> => ({
   replay: { recordOptions: { blockSelector: '.lab-status, lab-wire-page' } }
 });
 
-/** How the mock broker was set when this page load started RUM. */
-export interface LabBrokerStartup {
-  mode: string;
-  /** `null` for the library's default. */
-  telemetries: readonly string[] | null;
-}
-
 /**
  * Asks the lab's mock broker for the app monitor config and credentials, as
  * the library's own example does: a broker that says RUM is off returns
  * `null`, and a failing broker throws — two different paths in the sink.
+ * One for each start of RUM, which tells the broker how to answer it.
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class LabRumCredentialsProvider implements UwtRumCredentialsProvider {
-  /** This page's calls, so the broker can tell startup from a refresh. */
+  private readonly options = inject(LAB_OPTIONS);
+  /** Counted, so the broker can tell startup from a refresh. */
   private calls = 0;
-
-  /** What this page load got, from the broker's lab-only echo. */
-  readonly startup = signal<LabBrokerStartup | undefined>(undefined);
 
   async load(): Promise<UwtRumBootstrap | null> {
     const call = ++this.calls;
     if (labSentOnServer('GET /rum/init')) {
       return null;
     }
-    const response = await fetch(`/rum/init?call=${call}`);
-    const body = await response.json().catch(() => ({}));
-    if (call === 1 && body.lab) {
-      this.startup.set(body.lab);
-    }
+    const { rum, broker } = this.options;
+    const answer = new URLSearchParams({
+      call: String(call),
+      mode: rum.mode,
+      telemetries: JSON.stringify(rum.telemetries),
+      config: JSON.stringify(broker)
+    });
+    const response = await fetch(`/rum/init?${answer}`);
     if (!response.ok) {
       throw new Error(`RUM bootstrap failed: ${response.status}`);
     }
-    // Only these: the lab's own echo goes no further.
-    const { enabled, config, credentials } = body;
+    const { enabled, config, credentials } = await response.json();
     if (!enabled) {
       return null;
     }

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, openLab, Page, press, test } from './lab';
+import { expect, openLab, Page, press, settingsSection, test } from './lab';
 
 /** WCAG 2.2 at levels A and AA. */
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -101,7 +101,7 @@ test("Settings' search, with its results open: no violations", async ({
   expect(await violations(page)).toEqual([]);
 });
 
-test('Settings with settings modified and changes not applied, marked in its list, its fields and its bar: no violations', async ({
+test('Settings with settings modified, marked in its list and its fields, and JSON that does not apply: no violations', async ({
   page
 }) => {
   await openLab(page, 'settings/scenarios', { scenarios: { maxSteps: 7 } });
@@ -109,14 +109,18 @@ test('Settings with settings modified and changes not applied, marked in its lis
     .locator('cps-switch', { hasText: 'Lifecycle step events' })
     .locator('label.cps-switch')
     .click();
-  await expect(
-    page.getByRole('region', { name: 'Changes not applied' })
-  ).toBeVisible();
+  await expect(page.locator('.lab-changed')).toHaveText(/2\s*$/);
   expect(await violations(page)).toEqual([]);
 
-  // And as it asks before closing.
-  await page.getByRole('button', { name: /^Back to / }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await settingsSection(page, 'Configuration as JSON');
+  await page.getByRole('textbox', { name: 'Settings (JSON)' }).fill('[1, 2]');
+  await expect(page.locator('.lab-sheet')).toContainText('Not applied.');
+  expect(await violations(page)).toEqual([]);
+
+  // And with every setting put back, which can be undone.
+  await settingsSection(page, 'Overview');
+  await press(page, "Reset all to the lab's defaults");
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
   expect(await violations(page)).toEqual([]);
 });
 

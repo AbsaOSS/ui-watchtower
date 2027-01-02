@@ -28,18 +28,17 @@ import {
 } from 'cps-ui-kit';
 import { filter } from 'rxjs';
 import { UwtTelemetrySink } from '@absaoss-cps/ngx-ui-watchtower';
-import { UwtEventInspectorService } from '@absaoss-cps/ngx-ui-watchtower/event-inspector';
 import { LabActivity } from '../lab/lab-activity.service';
 import { LabChangedSettingsComponent } from '../lab/lab-changed-settings.component';
 import { LabLayout } from '../lab/lab-layout.service';
 import { LabLiveScenario } from '../lab/lab-live-scenario.service';
 import { LabReturnPage } from '../lab/lab-return-page';
+import { LabRun } from '../lab/lab-run.service';
 import { ANNA, BEN, LAB_USER_NAMES } from '../lab/lab-users';
 import { LabWire } from '../lab/lab-wire.service';
 import {
   EXPLORE_GROUPS,
   EXPLORE_PAGES,
-  LAB_OPTIONS,
   SHELL_GROUPS,
   SHELL_PAGES,
   SHELL_SETTINGS
@@ -106,15 +105,15 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
         class="lab-header-button"
         data-setting="start.inspector"
         [attr.aria-label]="
-          inspectorOff
+          inspectorOff()
             ? 'Event Inspector: off. Turn it on, in Settings'
             : 'Event Inspector'
         "
-        [attr.aria-pressed]="inspectorOff ? null : inspector.isOpen()"
+        [attr.aria-pressed]="inspectorOff() ? null : inspector().isOpen()"
         (click)="toggleInspector()">
         <cps-icon class="lab-header-button__icon" icon="eye" size="1.25rem" />
         <span class="lab-header-button__name"
-          >Event Inspector{{ inspectorOff ? ': off' : '' }}</span
+          >Event Inspector{{ inspectorOff() ? ': off' : '' }}</span
         >
       </button>
       <button
@@ -265,9 +264,13 @@ const PAGES = [...EXPLORE_PAGES, ...SHELL_PAGES];
 export class ShellComponent {
   protected readonly live = inject(LabLiveScenario);
   protected readonly wire = inject(LabWire);
-  protected readonly inspector = inject(UwtEventInspectorService);
+  private readonly run = inject(LabRun);
+  protected readonly inspector = this.run.inspector;
   /** Off, it can't open: its button leads to the setting that turns it on. */
-  protected readonly inspectorOff = inject(LAB_OPTIONS).inspector === 'off';
+  protected readonly inspectorOff = computed(
+    () => this.run.options().inspector === 'off'
+  );
+
   protected readonly identity = signal<{ sessionId?: string; userId?: string }>(
     {}
   );
@@ -388,17 +391,17 @@ export class ShellComponent {
         const page = this.page();
         const { setting } = this.returnPage.page();
         if (page && !this.inSettings()) {
-          this.returnPage.set({ path: page.path, label: page.label });
+          this.returnPage.page.set({ path: page.path, label: page.label });
           if (wasInSettings) {
             afterNextRender(() => this.focusWayIn(setting), {
               injector: this.injector
             });
           }
         } else if (!wasInSettings) {
-          this.returnPage.set({
-            ...this.returnPage.page(),
+          this.returnPage.page.update((page) => ({
+            ...page,
             setting: this.router.parseUrl(this.router.url).fragment ?? undefined
-          });
+          }));
         }
         if (this.browser) {
           this.document.cookie = `${AREA_COOKIE}=${this.area()}; path=/; max-age=31536000; samesite=lax`;
@@ -411,14 +414,8 @@ export class ShellComponent {
       // Hydrated: the page now answers clicks. The suite waits for this.
       this.hydrated.set(true);
       this.document.documentElement.setAttribute('data-lab-ready', '');
-      const timer = setInterval(
-        () =>
-          this.identity.set({
-            sessionId: this.sink.getSessionId(),
-            userId: this.sink.getUserId()
-          }),
-        1000
-      );
+      this.readIdentity();
+      const timer = setInterval(() => this.readIdentity(), 1000);
       destroyRef.onDestroy(() => clearInterval(timer));
     });
   }
@@ -454,15 +451,15 @@ export class ShellComponent {
   }
 
   protected async toggleInspector(): Promise<void> {
-    if (this.inspectorOff) {
+    if (this.inspectorOff()) {
       await this.router.navigate(['/settings/event-inspector'], {
         fragment: 'start.inspector',
         queryParamsHandling: 'preserve'
       });
-    } else if (this.inspector.isOpen()) {
-      this.inspector.close();
+    } else if (this.inspector().isOpen()) {
+      this.inspector().close();
     } else {
-      this.inspector.open();
+      this.inspector().open();
     }
   }
 
@@ -500,6 +497,10 @@ export class ShellComponent {
 
   private setUser(userId: string | undefined): void {
     this.sink.setUserId(userId);
+    this.readIdentity();
+  }
+
+  private readIdentity(): void {
     this.identity.set({
       sessionId: this.sink.getSessionId(),
       userId: this.sink.getUserId()

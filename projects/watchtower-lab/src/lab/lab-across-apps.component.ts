@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   signal
 } from '@angular/core';
@@ -8,7 +9,8 @@ import { UwtScenarioTelemetryService } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonComponent } from 'cps-ui-kit';
 import { labSendToFragment } from './lab-channel';
 import { LabOffComponent } from './lab-off.component';
-import { labOff, LAB_OPTIONS } from './lab-options';
+import { labOff } from './lab-options';
+import { LabRun } from './lab-run.service';
 
 /** How long the shell's scenario goes on after it is handed over, in ms. */
 const PARENT_MS = 500;
@@ -32,7 +34,7 @@ const PARENT_MS = 500;
       <div class="lab-actions">
         <cps-button
           label="Run one across both apps"
-          [disabled]="off"
+          [disabled]="off()"
           (clicked)="run()" />
       </div>
       <lab-off [of]="['scenarios']" />
@@ -41,8 +43,10 @@ const PARENT_MS = 500;
   `
 })
 export class LabAcrossAppsComponent {
-  protected readonly off =
-    labOff(inject(LAB_OPTIONS), ['scenarios']).length > 0;
+  private readonly options = inject(LabRun).options;
+  protected readonly off = computed(
+    () => labOff(this.options(), ['scenarios']).length > 0
+  );
 
   protected readonly said = signal('');
 

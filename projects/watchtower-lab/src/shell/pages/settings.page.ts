@@ -19,13 +19,12 @@ import {
 } from '@angular/router';
 import {
   CpsAutocompleteComponent,
-  CpsButtonComponent,
   CpsIconComponent,
   CpsSelectComponent
 } from 'cps-ui-kit';
 import { filter } from 'rxjs';
 import { LabReturnPage } from '../../lab/lab-return-page';
-import { LabSettingsDraft } from '../../lab/lab-settings-draft.service';
+import { LabSettings } from '../../lab/lab-settings.service';
 import {
   LAB_SETTINGS_AREAS,
   LAB_SETTINGS_SECTIONS,
@@ -35,9 +34,6 @@ import {
 
 /** The picker's value for the overview, which has no path of its own. */
 const OVERVIEW = 'overview';
-
-/** What to do with changes not applied when Settings closes. */
-type LabAnswer = 'keep' | 'apply' | 'discard';
 
 /** A section, or a setting in one, as the search finds it. */
 interface LabSearchResult {
@@ -82,21 +78,18 @@ function sectionOf(url: string): string {
  * Settings, a sheet over the lab page it was opened from, with addresses of
  * its own: a bar that names it, finds a setting and leads back to that page,
  * then a list of its sections beside the one shown — a picker, when there's
- * no room for the list — and, while there are any, the changes not applied
- * yet, from every section, in a bar that applies them together.
+ * no room for the list. Each change applies at once, to the page under it too.
  */
 @Component({
   selector: 'lab-settings-page',
   imports: [
     CpsAutocompleteComponent,
-    CpsButtonComponent,
     CpsIconComponent,
     CpsSelectComponent,
     RouterLink,
     RouterLinkActive,
     RouterOutlet
   ],
-  providers: [LabSettingsDraft],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown)': 'focusSearch($event)',
@@ -169,16 +162,11 @@ function sectionOf(url: string): string {
                   routerLinkActive="active"
                   ariaCurrentWhenActive="page"
                   >{{ section.label }}
-                  @if (notes().get(section.path); as note) {
-                    <span class="cps-sr-only">({{ note }})</span>
-                    <span class="lab-settings__marks" aria-hidden="true">
-                      @if (counts().get(section.path); as count) {
-                        <span class="lab-settings__count">{{ count }}</span>
-                      }
-                      @if (changed().has(section.path)) {
-                        <span class="lab-settings__dot"></span>
-                      }
-                    </span>
+                  @if (counts().get(section.path); as count) {
+                    <span class="cps-sr-only">({{ count }} modified)</span>
+                    <span class="lab-settings__count" aria-hidden="true">{{
+                      count
+                    }}</span>
                   }
                 </a>
               </li>
@@ -202,99 +190,22 @@ function sectionOf(url: string): string {
         <div class="lab-main lab-settings__section">
           <router-outlet />
         </div>
-
-        @if (draft.changes(); as changes) {
-          @if (changes.length) {
-            <div
-              class="lab-pending"
-              role="region"
-              aria-label="Changes not applied">
-              <p class="lab-pending__summary">
-                <span class="lab-settings__dot" aria-hidden="true"></span>
-                <strong
-                  >{{ changes.length }}
-                  {{ changes.length === 1 ? 'change' : 'changes' }} not
-                  applied</strong
-                >
-                <span class="lab-pending__list">{{ listed() }}</span>
-              </p>
-              <div class="lab-actions">
-                @if (current() !== overview) {
-                  <a
-                    class="lab-pending__review"
-                    routerLink="/settings"
-                    queryParamsHandling="preserve"
-                    >Review</a
-                  >
-                }
-                <cps-button
-                  label="Discard"
-                  type="outlined"
-                  (clicked)="draft.discard()" />
-                <cps-button
-                  label="Apply and reload"
-                  (clicked)="draft.apply()" />
-              </div>
-              @for (problem of draft.problems(); track problem.section.path) {
-                <p class="lab-pending__problem" role="alert">
-                  <a
-                    [routerLink]="['/settings', problem.section.path]"
-                    queryParamsHandling="preserve"
-                    >{{ problem.section.label }}</a
-                  >: {{ problem.message }}
-                </p>
-              }
-            </div>
-          }
-        }
       </main>
     </div>
-
-    <!-- Escape closes it unanswered. Its close event comes late: open again
-         by then, it isn't this question's. -->
-    <dialog
-      #question
-      class="lab-question"
-      aria-labelledby="lab-question-title"
-      (close)="question.open || answer('keep')">
-      <h2 id="lab-question-title">
-        Close Settings with {{ draft.changes().length }}
-        {{ draft.changes().length === 1 ? 'change' : 'changes' }} not applied?
-      </h2>
-      <p>{{ listed() }}</p>
-      <div class="lab-actions">
-        <cps-button label="Keep editing" (clicked)="answer('keep')" />
-        <cps-button
-          label="Apply and close"
-          type="outlined"
-          (clicked)="answer('apply')" />
-        <cps-button
-          label="Discard and close"
-          type="outlined"
-          (clicked)="answer('discard')" />
-      </div>
-    </dialog>
   `
 })
 export class SettingsPage {
-  protected readonly draft = inject(LabSettingsDraft);
+  private readonly settings = inject(LabSettings);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly search = viewChild.required(CpsAutocompleteComponent);
   private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
-
-  private readonly question =
-    viewChild.required<ElementRef<HTMLDialogElement>>('question');
-
-  /** Passes the question's answer to the way out waiting for it. */
-  private settle: (answer: LabAnswer) => void = () => undefined;
 
   private readonly document = inject(DOCUMENT);
 
   /** Where closing Settings leads: the lab page it was opened from. */
   protected readonly returnPage = inject(LabReturnPage).page;
 
-  protected readonly overview = OVERVIEW;
   protected readonly searchable = SEARCHABLE;
   protected readonly areas = LAB_SETTINGS_AREAS.map((name) => ({
     name,
@@ -311,41 +222,14 @@ export class SettingsPage {
   ];
 
   protected readonly current = signal(sectionOf(this.router.url));
-  /** The sections with changes not applied. */
-  protected readonly changed = computed(
-    () => new Set(this.draft.changes().map((change) => change.section.path))
-  );
-
   /** How many settings each section has other than the lab's defaults. */
   protected readonly counts = computed(() => {
     const counts = new Map<string, number>();
-    for (const { section } of this.draft.modified()) {
+    for (const { section } of this.settings.modified()) {
       counts.set(section.path, (counts.get(section.path) ?? 0) + 1);
     }
     return counts;
   });
-
-  /** Each section's marks, as read out: `2 modified, changes not applied`. */
-  protected readonly notes = computed(
-    () =>
-      new Map(
-        LAB_SETTINGS_SECTIONS.map((section) => {
-          const count = this.counts().get(section.path);
-          const notes = [
-            count && `${count} modified`,
-            this.changed().has(section.path) && 'changes not applied'
-          ].filter(Boolean);
-          return [section.path, notes.join(', ')];
-        })
-      )
-  );
-
-  protected readonly listed = computed(() =>
-    this.draft
-      .changes()
-      .map((change) => `${change.section.label} › ${change.label}`)
-      .join(', ')
-  );
 
   constructor() {
     this.router.events
@@ -378,43 +262,9 @@ export class SettingsPage {
     const here =
       target === this.document.body ||
       (target instanceof Element && !!target.closest('lab-root'));
-    if (
-      here &&
-      !event.defaultPrevented &&
-      !this.question().nativeElement.open
-    ) {
-      // Or the same Escape would close the question this may open.
-      event.preventDefault();
+    if (here && !event.defaultPrevented) {
       this.close();
     }
-  }
-
-  /**
-   * Whether Settings may be left for `to`, however it is: asked first, when
-   * that would drop changes not applied yet. Applying them reloads the lab,
-   * there, so the router isn't to go.
-   */
-  mayLeave(to: string): boolean | Promise<boolean> {
-    if (!this.draft.changes().length) {
-      return true;
-    }
-    const question = this.question().nativeElement;
-    if (!question.open) {
-      question.showModal();
-    }
-    return new Promise((resolve) => {
-      this.settle = (answer) => {
-        if (answer === 'apply') {
-          this.draft.apply(to.split(/[?#]/)[0]);
-        }
-        resolve(answer === 'discard');
-      };
-    });
-  }
-
-  protected answer(answer: LabAnswer): void {
-    this.question().nativeElement.close();
-    this.settle(answer);
   }
 
   protected async go(section: string): Promise<void> {

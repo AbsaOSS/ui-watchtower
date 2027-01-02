@@ -4,7 +4,6 @@ import {
   UwtLogQuery,
   UwtLogRecord
 } from '@absaoss-cps/ngx-ui-watchtower';
-import { LAB_OPTIONS } from './lab-options';
 import { labSentOnServer } from './lab-server-sends';
 
 /**
@@ -16,11 +15,17 @@ import { labSentOnServer } from './lab-server-sends';
 @Injectable({ providedIn: 'root' })
 export class LabLogApiProvider implements UwtLogApiProvider {
   private readonly document = inject(DOCUMENT);
-  private readonly batching =
-    inject(LAB_OPTIONS, { optional: true })?.config.lab?.logBatching ?? false;
-
+  private batching = false;
   private pending: UwtLogRecord[] = [];
   private timer?: ReturnType<typeof setTimeout>;
+
+  /** Turned off, what is waiting goes at once. */
+  setBatching(batching: boolean): void {
+    this.batching = batching;
+    if (!batching) {
+      this.flush();
+    }
+  }
 
   send(record: UwtLogRecord): void {
     if (!this.batching) {

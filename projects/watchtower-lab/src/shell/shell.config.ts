@@ -2,6 +2,7 @@ import { provideHttpClient, withFetch } from '@angular/common/http';
 import {
   ApplicationConfig,
   inject,
+  provideAppInitializer,
   provideZoneChangeDetection
 } from '@angular/core';
 import {
@@ -9,14 +10,14 @@ import {
   withEventReplay
 } from '@angular/platform-browser';
 import { provideAnimations } from '@angular/platform-browser/animations';
-import {
-  provideRouter,
-  Route,
-  Routes,
-  withRouterConfig
-} from '@angular/router';
+import { provideRouter, Route, Routes } from '@angular/router';
 import {
   UWT_LOG_API_PROVIDER,
+  UWT_TELEMETRY_IDENTITY,
+  UwtBITelemetryService,
+  UwtLoggerService,
+  UwtScenarioTelemetryService,
+  UwtTelemetrySink,
   provideUwtTelemetry,
   provideUwtTelemetryBroadcastHost,
   provideUwtTelemetryDestination,
@@ -31,19 +32,24 @@ import {
   UWT_RUM_CREDENTIALS_PROVIDER,
   provideUwtTelemetryRumSink
 } from '@absaoss-cps/ngx-ui-watchtower/rum';
-import { provideUwtEventInspector } from '@absaoss-cps/ngx-ui-watchtower/event-inspector';
+import {
+  UWT_EVENT_INSPECTOR_CONFIG,
+  UwtEventInspectorService,
+  provideUwtEventInspector
+} from '@absaoss-cps/ngx-ui-watchtower/event-inspector';
 import {
   LAB_DEFAULTS,
   LAB_OPTIONS,
   labRedaction,
   LabOptions
 } from '../lab/lab-options';
-import { labChannel, labShare } from '../lab/lab-channel';
+import { labChannel } from '../lab/lab-channel';
 import { LabCustomSink } from '../lab/lab-custom.sink';
+import { LabBI, LabLoggers, LabScenarios } from '../lab/lab-live-services';
 import { LabLogApiProvider } from '../lab/lab-log-api.provider';
 import { LabRumCredentialsProvider } from '../lab/lab-rum-credentials.provider';
-
-export { LAB_OPTIONS };
+import { LAB_PARTS, LabPart, LabRun } from '../lab/lab-run.service';
+import { LabSink } from '../lab/lab-sink.service';
 
 /**
  * The Workbench's nav groups, in order: first the three kinds of telemetry,
@@ -279,66 +285,114 @@ const routes: Routes = [
   { path: '**', redirectTo: 'scenarios' }
 ];
 
-/**
- * The shell: the realm with the real destination. RUM against the lab's
- * mock dataplane (or noop, or the lab's own sink), logs to its mock backend, the broadcast host for
- * the fragment, and the Event Inspector. A settings overlay replaces the
- * lab's own settings, one by one.
- */
-export const shellConfig = (options: LabOptions): ApplicationConfig => {
-  const { identity, scenarios, logging, bi, inspector } = options.config;
-  labShare({
-    eventNamespace: identity?.eventNamespace,
-    scenarios: { enabled: scenarios?.enabled },
-    bi: { enabled: bi?.enabled },
-    logging: { enabled: logging?.enabled }
-  });
+/** The library's settings, for each part that reads any of them. */
+const telemetry = ({ config }: LabOptions) =>
+  provideUwtTelemetry(
+    { ...LAB_DEFAULTS.identity, ...config.identity },
+    // The factory form, read once as the part starts, in an injection context.
+    withTelemetryEnabled(() => inject(LAB_OPTIONS).telemetry),
+    withLogging({ ...LAB_DEFAULTS.logging, ...config.logging }),
+    withScenarios({ ...LAB_DEFAULTS.scenarios, ...config.scenarios }),
+    withBIEvents({ ...LAB_DEFAULTS.bi, ...config.bi }),
+    withRedaction({
+      ...LAB_DEFAULTS.redaction,
+      ...labRedaction(config.redaction)
+    })
+  );
 
-  return {
-    providers: [
-      provideZoneChangeDetection({ eventCoalescing: true }),
-      provideClientHydration(withEventReplay()),
-      provideAnimations(),
-      provideHttpClient(withFetch()),
-      provideRouter(
-        routes,
-        // Back, when leaving Settings is called off, goes forward again,
-        // rather than writing Settings over the page before it.
-        withRouterConfig({ canceledNavigationResolution: 'computed' })
-      ),
-      { provide: LAB_OPTIONS, useValue: options },
-      provideUwtTelemetry(
-        { ...LAB_DEFAULTS.identity, ...identity },
-        // The factory form, read once at startup in an injection context.
-        withTelemetryEnabled(() => inject(LAB_OPTIONS).telemetry),
-        withLogging({ ...LAB_DEFAULTS.logging, ...logging }),
-        withScenarios({ ...LAB_DEFAULTS.scenarios, ...scenarios }),
-        withBIEvents({ ...LAB_DEFAULTS.bi, ...bi }),
-        withRedaction({
-          ...LAB_DEFAULTS.redaction,
-          ...labRedaction(options.config.redaction)
-        })
-      ),
-      options.destination === 'noop'
-        ? provideUwtTelemetrySink('noop')
-        : options.destination === 'custom'
-          ? provideUwtTelemetryDestination(LabCustomSink, {
-              init: (sink) => sink.init()
-            })
-          : provideUwtTelemetryRumSink(),
-      {
-        provide: UWT_RUM_CREDENTIALS_PROVIDER,
-        useExisting: LabRumCredentialsProvider
-      },
-      { provide: UWT_LOG_API_PROVIDER, useExisting: LabLogApiProvider },
-      provideUwtTelemetryBroadcastHost(
-        labChannel(options.channel === 'shared')
-      ),
-      provideUwtEventInspector({
-        enabled: options.inspector !== 'off',
-        ...(options.inspector === 'noshortcut' && { shortcuts: [] }),
-        ...inspector
-      })
-    ]
-  };
+/**
+ * Where telemetry goes: RUM against the lab's mock dataplane, nowhere, or the
+ * lab's own sink.
+ */
+const destination: LabPart = {
+  takes: ({ destination, telemetry, config, rum, broker }) =>
+    destination === 'rum'
+      ? [telemetry, config.identity, config.redaction, rum, broker]
+      : [telemetry, destination],
+  providers: (options) => [
+    telemetry(options),
+    options.destination === 'noop'
+      ? provideUwtTelemetrySink('noop')
+      : options.destination === 'custom'
+        ? provideUwtTelemetryDestination(LabCustomSink, {
+            init: (sink) => sink.init()
+          })
+        : provideUwtTelemetryRumSink(),
+    LabRumCredentialsProvider,
+    {
+      provide: UWT_RUM_CREDENTIALS_PROVIDER,
+      useExisting: LabRumCredentialsProvider
+    }
+  ]
 };
+
+/** What the pages record with. */
+const services: LabPart = {
+  takes: ({ telemetry, config }) => [
+    telemetry,
+    config.identity,
+    config.scenarios,
+    config.logging,
+    config.bi,
+    config.redaction
+  ],
+  providers: (options) => [
+    telemetry(options),
+    UwtScenarioTelemetryService,
+    UwtBITelemetryService,
+    UwtLoggerService
+  ]
+};
+
+/** The broadcast host, for the embedded application. */
+const host: LabPart = {
+  takes: ({ telemetry, channel }) => [telemetry, channel],
+  providers: (options) => [
+    telemetry(options),
+    provideUwtTelemetryBroadcastHost(labChannel(options.channel === 'shared'))
+  ]
+};
+
+const inspector: LabPart = {
+  takes: ({ inspector, config }) => [inspector, config.inspector],
+  providers: ({ inspector, config }) => [
+    provideUwtEventInspector({
+      enabled: inspector !== 'off',
+      ...(inspector === 'noshortcut' && { shortcuts: [] }),
+      ...config.inspector
+    }),
+    UwtEventInspectorService
+  ]
+};
+
+/**
+ * The shell: the realm with the real destination, its logs in the mock
+ * backend. An app provides the library once, for good; here {@link LabRun}
+ * starts each part of it, and again as its settings change, so the pages get
+ * what stays and passes each call on to the part running.
+ */
+export const shellConfig = (options: LabOptions): ApplicationConfig => ({
+  providers: [
+    provideZoneChangeDetection({ eventCoalescing: true }),
+    provideClientHydration(withEventReplay()),
+    provideAnimations(),
+    provideHttpClient(withFetch()),
+    provideRouter(routes),
+    { provide: LAB_OPTIONS, useValue: options },
+    {
+      provide: LAB_PARTS,
+      useValue: { destination, services, host, inspector }
+    },
+    provideAppInitializer(() => {
+      inject(LabRun);
+    }),
+    { provide: UwtTelemetrySink, useExisting: LabSink },
+    { provide: UWT_LOG_API_PROVIDER, useExisting: LabLogApiProvider },
+    { provide: UwtScenarioTelemetryService, useExisting: LabScenarios },
+    { provide: UwtBITelemetryService, useExisting: LabBI },
+    { provide: UwtLoggerService, useExisting: LabLoggers },
+    // Filled in by LabRun: the inspector reads both here, as it opens or exports.
+    { provide: UWT_EVENT_INSPECTOR_CONFIG, useFactory: () => ({}) },
+    { provide: UWT_TELEMETRY_IDENTITY, useFactory: () => ({}) }
+  ]
+});

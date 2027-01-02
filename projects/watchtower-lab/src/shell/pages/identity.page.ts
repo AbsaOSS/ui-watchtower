@@ -1,13 +1,9 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  signal
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { UwtTelemetrySink } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonComponent } from 'cps-ui-kit';
 import { LabResultsComponent } from '../../lab/lab-results.component';
 import { ANNA, BEN } from '../../lab/lab-users';
+import { LabWorkspace } from '../../lab/lab-workspace.service';
 
 @Component({
   selector: 'lab-identity-page',
@@ -55,7 +51,10 @@ import { ANNA, BEN } from '../../lab/lab-users';
 export class IdentityPage {
   protected readonly anna = ANNA;
   protected readonly ben = BEN;
-  protected readonly readout = signal('');
+  protected readonly readout = inject(LabWorkspace).signal(
+    'identity.readout',
+    ''
+  );
 
   private readonly sink = inject(UwtTelemetrySink);
 

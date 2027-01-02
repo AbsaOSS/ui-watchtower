@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
-import { effect, inject, Injectable, signal } from '@angular/core';
+import { effect, inject, Injectable } from '@angular/core';
+import { LabWorkspace } from './lab-workspace.service';
 
 /**
  * Whether the lab's fixed header and status bar follow an Event Inspector
@@ -8,7 +9,7 @@ import { effect, inject, Injectable, signal } from '@angular/core';
  */
 @Injectable({ providedIn: 'root' })
 export class LabLayout {
-  readonly insets = signal(true);
+  readonly insets = inject(LabWorkspace).signal('insets', true);
 
   constructor() {
     const root = inject(DOCUMENT).documentElement;

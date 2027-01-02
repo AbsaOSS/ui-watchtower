@@ -8,8 +8,11 @@ import {
 } from '@angular/core';
 import { UwtTelemetrySink } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonComponent, CpsSwitchComponent } from 'cps-ui-kit';
+import { LabActivity } from '../../lab/lab-activity.service';
+import { LabRun } from '../../lab/lab-run.service';
 import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
 import { LabRumEvent, LabWire } from '../../lab/lab-wire.service';
+import { LabWorkspace } from '../../lab/lab-workspace.service';
 
 @Component({
   selector: 'lab-wire-page',
@@ -24,7 +27,7 @@ import { LabRumEvent, LabWire } from '../../lab/lab-wire.service';
       </p>
       <p>
         The mock RUM broker is set to answer
-        <code>{{ wire.brokerMode() }}</code
+        <code>{{ options().rum.mode }}</code
         >.
         <lab-setting-link setting="rum.mode" />
       </p>
@@ -123,10 +126,16 @@ import { LabRumEvent, LabWire } from '../../lab/lab-wire.service';
 })
 export class WirePage {
   protected readonly wire = inject(LabWire);
-  protected readonly libraryOnly = signal(true);
+  protected readonly options = inject(LabRun).options;
+  protected readonly libraryOnly = inject(LabWorkspace).signal(
+    'wire.library-only',
+    true
+  );
+
   protected readonly status = signal('');
 
   private readonly sink = inject(UwtTelemetrySink);
+  private readonly activity = inject(LabActivity);
   private readonly window = inject(DOCUMENT).defaultView!;
 
   protected readonly rum = computed(() =>
@@ -144,7 +153,10 @@ export class WirePage {
     this.status.set('Flushed: what the sink held is on its way.');
   }
 
-  /** Empties the mock backend, once confirmed: there's no undoing it. */
+  /**
+   * Empties the mock backend, once confirmed: there's no undoing it. With it
+   * goes what the pages list as sent, which it no longer has.
+   */
   protected async reset(): Promise<void> {
     if (
       !this.window.confirm(
@@ -154,6 +166,7 @@ export class WirePage {
       return;
     }
     await this.wire.reset();
+    this.activity.clear();
     this.status.set('Reset: the mock backend is empty.');
   }
 

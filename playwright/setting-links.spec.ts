@@ -1,12 +1,4 @@
-import {
-  applyAndReload,
-  expect,
-  openLab,
-  Page,
-  press,
-  settingsSection,
-  test
-} from './lab';
+import { expect, openLab, Page, press, settingsSection, test } from './lab';
 
 /** The page's own content, without the header and the nav. */
 const main = (page: Page) => page.getByRole('main');
@@ -177,7 +169,7 @@ test('a page leads to each setting it shows, or that keeps something on it from 
   }
 });
 
-test('closing Settings goes back to the link that opened it, even after applying a change', async ({
+test('closing Settings goes back to the link that opened it, even after a change', async ({
   page
 }) => {
   await openLab(page, 'bi');
@@ -193,7 +185,6 @@ test('closing Settings goes back to the link that opened it, even after applying
   await expectShown(page, 'bi.dedupWindowMs');
   await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.type('1000');
-  await applyAndReload(page);
   // Another section on the way changes nothing.
   await settingsSection(page, 'Delivery');
   await back(page).click();
@@ -206,7 +197,6 @@ test('closing Settings goes back to the link that opened it, even after applying
   await expectShown(page, 'start.inspector');
   await page.getByRole('combobox', { name: 'Availability' }).press('ArrowDown');
   await page.getByRole('option', { name: /^no shortcut/ }).click();
-  await applyAndReload(page);
   await back(page).click();
   await expect(main(page)).toContainText('No keyboard shortcut');
   await expect(
@@ -279,7 +269,8 @@ test('BI events says how repeats are treated in this run', async ({ page }) => {
   await expect(main(page)).toContainText('Identical events are all sent');
   await press(page, 'Fire twice at once');
   await expect(readout).toContainText('two events are sent');
-  await expect(page.locator('.lab-results__sent li')).toHaveCount(2);
+  // Two more, after the one from before.
+  await expect(page.locator('.lab-results__sent li')).toHaveCount(3);
   await press(page, 'Track a click');
   await expect(readout).not.toContainText('no second event');
 
@@ -383,7 +374,7 @@ test('past the step limit, a live scenario says which it is, and leads to it', a
     );
   }
   await expect(page.locator('lab-live-scenario')).toContainText(
-    'This run keeps 1 step of a scenario'
+    'This scenario keeps 1 step (maxSteps)'
   );
   await main(page).getByRole('link', { name: 'Change (Step limit' }).click();
   await expectShown(page, 'scenarios.maxSteps');
@@ -423,8 +414,7 @@ test("Explore's words follow the settings of the run", async ({ page }) => {
 });
 
 test("Explore says why nothing is sent, for the page's own kinds only", async ({
-  page,
-  backend
+  page
 }) => {
   const off = page.locator('lab-sent lab-off');
   await openLab(page, 'explore/feature-health', {
@@ -440,10 +430,9 @@ test("Explore says why nothing is sent, for the page's own kinds only", async ({
   await expect(off).toHaveText('');
   await expect(page.locator('lab-sent')).toContainText('try one');
 
-  await backend.setBrokerMode('null');
-  await openLab(page, 'explore/feature-usage');
+  await openLab(page, 'explore/feature-usage?rum.mode=null');
   await expect(page.locator('lab-sent')).toContainText(
-    'RUM is off for this page load.',
+    'RUM is off in this run.',
     { timeout: 15_000 }
   );
 

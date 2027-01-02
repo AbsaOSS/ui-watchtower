@@ -7,7 +7,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CpsTooltipDirective } from 'cps-ui-kit';
-import { LabModifiedSettings } from './lab-modified-settings.service';
+import { LabSettings } from './lab-settings.service';
 
 /** As many as the tooltip names, and as much of each value as it shows. */
 const NAMED = 8;
@@ -44,7 +44,7 @@ const VALUE_LENGTH = 40;
   `
 })
 export class LabChangedSettingsComponent {
-  protected readonly settings = inject(LabModifiedSettings).list;
+  protected readonly settings = inject(LabSettings).modified;
 
   /**
    * Put away once the link is followed: under a pointer that stays, it would

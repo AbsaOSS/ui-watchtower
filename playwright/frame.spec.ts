@@ -74,9 +74,11 @@ test('an error is ticked once it arrives, not for an earlier one with the same m
   // Now nothing leaves the page, so the same error is sent, never received.
   await openLab(page, 'logging?destination=noop');
   await press(page, 'error, with an Error');
-  await expect(error).toContainText('sent');
+  await expect(error).toHaveCount(2);
+  await expect(error.first()).toContainText('sent');
   await page.waitForTimeout(3000);
-  await expect(error).not.toContainText('✓ received');
+  await expect(error.first()).not.toContainText('✓ received');
+  await expect(error.last()).toContainText('✓ received');
 });
 
 test('the header is the same in both areas', async ({ page }) => {

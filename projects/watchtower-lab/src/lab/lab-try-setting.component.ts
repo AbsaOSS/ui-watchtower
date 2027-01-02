@@ -1,41 +1,32 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DOCUMENT,
   inject,
-  input,
-  linkedSignal
+  input
 } from '@angular/core';
-import { CpsButtonComponent, CpsSwitchComponent } from 'cps-ui-kit';
-import { LabOptions, labSearch } from './lab-options';
+import { CpsSwitchComponent } from 'cps-ui-kit';
 import { LabSettingLinkComponent } from './lab-setting-link.component';
+import { LabSettings } from './lab-settings.service';
 
 /**
  * One library setting, switched on or off in Explore. Like Settings, it
- * applies with a reload, as an app reads its configuration at startup; it
- * shows in Settings as modified afterwards.
+ * applies at once, and shows there as modified.
  */
 @Component({
   selector: 'lab-try-setting',
-  imports: [CpsButtonComponent, CpsSwitchComponent, LabSettingLinkComponent],
+  imports: [CpsSwitchComponent, LabSettingLinkComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="lab-card">
       <h2>Try a setting</h2>
       <cps-switch
         [label]="label()"
-        [value]="draft()"
-        (valueChanged)="draft.set($event)" />
+        [value]="on()"
+        (valueChanged)="turn($event)" />
       <p>
         {{ hint() }}
         <lab-setting-link [setting]="setting()" label="See it in Settings" />
       </p>
-      @if (draft() !== on()) {
-        <div class="lab-actions">
-          <cps-button label="Apply and reload" (clicked)="apply()" />
-          <span class="lab-note">It applies once the page reloads.</span>
-        </div>
-      }
     </div>
   `
 })
@@ -44,18 +35,14 @@ export class LabTrySettingComponent {
   readonly hint = input.required<string>();
   /** The setting, by its id: `bi.dedupWindowMs`. */
   readonly setting = input.required<string>();
-  /** Whether the setting is on in this run. */
+  /** Whether the setting is on. */
   readonly on = input.required<boolean>();
-  /** The lab's options with the setting switched to `on`. */
-  readonly options = input.required<(on: boolean) => LabOptions>();
+  /** Its value when off; on, it has the lab's default. */
+  readonly off = input.required<unknown>();
 
-  protected readonly draft = linkedSignal(() => this.on());
+  private readonly settings = inject(LabSettings);
 
-  private readonly location = inject(DOCUMENT).location;
-
-  protected apply(): void {
-    this.location.assign(
-      this.location.pathname + labSearch(this.options()(this.draft()))
-    );
+  protected turn(on: boolean): void {
+    this.settings.set(this.setting(), on ? undefined : this.off());
   }
 }

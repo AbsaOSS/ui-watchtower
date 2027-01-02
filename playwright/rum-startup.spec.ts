@@ -33,8 +33,7 @@ test('a broker that fails at first: RUM retries, then sends what was tracked mea
   backend
 }) => {
   const { warnings } = watch(page);
-  await backend.setBrokerMode('flaky');
-  await openLab(page, 'bi');
+  await openLab(page, 'bi?rum.mode=flaky');
   await press(page, 'Track a click');
 
   await sessionStarted(page);
@@ -47,12 +46,10 @@ test('a broker that fails at first: RUM retries, then sends what was tracked mea
 });
 
 test('settings of the wrong type: RUM never starts, and the console says which', async ({
-  page,
-  backend
+  page
 }) => {
   const { warnings, sent } = watch(page);
-  await backend.setBrokerMode('invalid');
-  await openLab(page, 'bi');
+  await openLab(page, 'bi?rum.mode=invalid');
   await press(page, 'Track a click');
 
   await expect
@@ -72,12 +69,13 @@ test('settings left null count as unset: RUM starts as usual', async ({
   backend
 }) => {
   const { warnings } = watch(page);
-  await backend.setBrokerConfig({
-    pagesToInclude: null,
-    sessionSampleRate: null,
-    telemetries: null
+  await openLab(page, 'bi', {
+    broker: {
+      pagesToInclude: null,
+      sessionSampleRate: null,
+      telemetries: null
+    }
   });
-  await openLab(page, 'bi');
   await sessionStarted(page);
   await press(page, 'Track a click');
   await backend.rumUntil((e) => clicks(e).length > 0);
@@ -88,8 +86,7 @@ test('a refresh answered with null turns RUM off for the page', async ({
   page,
   backend
 }) => {
-  await backend.setBrokerMode('null-on-refresh');
-  await openLab(page, 'bi');
+  await openLab(page, 'bi?rum.mode=null-on-refresh');
   await sessionStarted(page);
   await press(page, 'Track a click');
   await backend.rumUntil((e) => clicks(e).length > 0);
@@ -105,11 +102,9 @@ test('a refresh answered with null turns RUM off for the page', async ({
 });
 
 test("each page load is the broker's first call: a reload starts RUM again", async ({
-  page,
-  backend
+  page
 }) => {
-  await backend.setBrokerMode('null-on-refresh');
-  await openLab(page, 'bi');
+  await openLab(page, 'bi?rum.mode=null-on-refresh');
   const first = await sessionStarted(page);
   await page.reload();
   await expect(page.locator('html[data-lab-ready]')).toHaveCount(1);
@@ -121,8 +116,7 @@ test('a refresh without credentials keeps the old ones: events still arrive', as
   backend
 }) => {
   const { warnings } = watch(page);
-  await backend.setBrokerMode('no-credentials-on-refresh');
-  await openLab(page, 'bi');
+  await openLab(page, 'bi?rum.mode=no-credentials-on-refresh');
   await sessionStarted(page);
 
   await expect
@@ -135,10 +129,9 @@ test('a refresh without credentials keeps the old ones: events still arrive', as
   await backend.rumUntil((e) => clicks(e).length > 0);
 });
 
-test('a session sampled out sends nothing', async ({ page, backend }) => {
+test('a session sampled out sends nothing', async ({ page }) => {
   const { sent } = watch(page);
-  await backend.setBrokerConfig({ sessionSampleRate: 0 });
-  await openLab(page, 'bi');
+  await openLab(page, 'bi', { broker: { sessionSampleRate: 0 } });
   await press(page, 'Track a click');
   await page.waitForTimeout(4500);
   expect(sent).toEqual([]);
@@ -148,8 +141,7 @@ test('without cookies, scenario records carry no sessionElapsed', async ({
   page,
   backend
 }) => {
-  await backend.setBrokerConfig({ allowCookies: false });
-  await openLab(page, 'scenarios');
+  await openLab(page, 'scenarios', { broker: { allowCookies: false } });
   await sessionStarted(page);
   await press(page, 'Complete, with 3 steps');
   const events = await backend.rumUntil(
@@ -191,8 +183,7 @@ test('Flush now sends at once what would wait for the next batch', async ({
   page,
   backend
 }) => {
-  await backend.setBrokerConfig({ dispatchInterval: 60_000 });
-  await openLab(page, 'bi');
+  await openLab(page, 'bi', { broker: { dispatchInterval: 60_000 } });
   await sessionStarted(page);
   await press(page, 'Track a click');
   await page.waitForTimeout(3000);

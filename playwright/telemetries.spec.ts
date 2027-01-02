@@ -67,8 +67,7 @@ for (const { name, telemetries, changed, expected } of cases) {
     page,
     backend
   }) => {
-    await backend.setTelemetries(telemetries);
-    await openLab(page, 'logging');
+    await openLab(page, 'logging', telemetries ? { rum: { telemetries } } : {});
     const session = await sessionStarted(page);
     await expectChanged(page, changed);
     const mine = async () =>
@@ -105,10 +104,16 @@ for (const { name, telemetries, changed, expected } of cases) {
   });
 }
 
-test('Settings switches between the default and a list to edit, set on Apply', async ({
-  page,
-  backend
+test('Settings switches between the default and a list to edit, and RUM starts again with it', async ({
+  page
 }) => {
+  /** The telemetries RUM was given each time it started. */
+  const given: unknown[] = [];
+  page.on('response', async (r) => {
+    if (new URL(r.url()).pathname === '/rum/init') {
+      given.push((await r.json()).config.telemetries);
+    }
+  });
   await openLab(page, 'settings/rum-broker');
   const telemetriesList = page.locator('cps-select[label="Telemetries"]');
   const useDefault = page
@@ -118,17 +123,15 @@ test('Settings switches between the default and a list to edit, set on Apply', a
 
   await useDefault.click();
   await expect(telemetriesList).toBeVisible();
-  await press(page, 'Apply and reload');
   await expectChanged(page, ['Telemetries: errors, performance, http']);
-  expect((await backend.state()).telemetries).toEqual([
-    'errors',
-    'performance',
-    'http'
-  ]);
+  await expect
+    .poll(() => given)
+    .toEqual([undefined, ['errors', 'performance', 'http']]);
 
   await useDefault.click();
   await expect(telemetriesList).toHaveCount(0);
-  await press(page, 'Apply and reload');
   await expectChanged(page, []);
-  expect((await backend.state()).telemetries).toBeNull();
+  await expect
+    .poll(() => given)
+    .toEqual([undefined, ['errors', 'performance', 'http'], undefined]);
 });

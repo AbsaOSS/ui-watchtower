@@ -1,11 +1,12 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   CUSTOM_ELEMENTS_SCHEMA,
   inject
 } from '@angular/core';
 import { LabAcrossAppsComponent } from '../../lab/lab-across-apps.component';
-import { LAB_OPTIONS } from '../../lab/lab-options';
+import { LabRun } from '../../lab/lab-run.service';
 import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
 
 @Component({
@@ -23,8 +24,8 @@ import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
         of its own. Its JavaScript still runs in a hidden iframe, for a clean
         context. The gateway in the lab's server routes its files. It forwards
         to this shell over
-        {{ shared ? 'the channel every tab shares' : "this tab's channel" }}, so
-        its events show in the Event Inspector marked ↪ Web Fragment app.
+        {{ shared() ? 'the channel every tab shares' : "this tab's channel" }},
+        so its events show in the Event Inspector marked ↪ Web Fragment app.
         <lab-setting-link setting="start.channel" label="Change the channel" />
       </p>
       <web-fragment class="lab-embed" fragment-id="lab-fragment"></web-fragment>
@@ -33,5 +34,8 @@ import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
   `
 })
 export class WebFragmentPage {
-  protected readonly shared = inject(LAB_OPTIONS).channel === 'shared';
+  private readonly options = inject(LabRun).options;
+  protected readonly shared = computed(
+    () => this.options().channel === 'shared'
+  );
 }

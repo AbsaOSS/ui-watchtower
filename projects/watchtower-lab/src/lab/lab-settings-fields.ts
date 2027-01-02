@@ -1,11 +1,10 @@
-import { LAB_VALUE_TRANSFORMS, LabOptions } from './lab-options';
-import { LabBrokerMode } from './lab-wire.service';
+import { LAB_VALUE_TRANSFORMS, LabBrokerMode, LabOptions } from './lab-options';
 
 type Option = { label: string; value: string };
 
 /**
  * A setting Settings offers as a control. `section` is where it is kept:
- * `start` for how the lab starts, `rum` for the mock broker's answer,
+ * `start` for how the library is set up, `rum` for the mock broker's answer,
  * `broker` for its app monitor config, `debug` for the debug flags, and
  * otherwise its section of the settings overlay. `multi` picks several of
  * its options; `lines` is a list of strings, one to a line; `levels`,
@@ -33,14 +32,6 @@ export type LabField = {
     }
   | { kind: 'select' | 'multi'; options: Option[] }
 );
-
-/** Kept elsewhere than in the settings overlay. */
-const OUTSIDE_OVERLAY = new Set(['start', 'rum', 'broker', 'debug']);
-
-/** Whether a field writes into the settings overlay, and so waits for its JSON. */
-export function labInOverlay(field: LabField): boolean {
-  return !OUTSIDE_OVERLAY.has(field.section);
-}
 
 /**
  * The setting's name as the JSON has it: `logging.minLevel` in the overlay,
@@ -78,20 +69,12 @@ export const LAB_SETTINGS_AREAS = [
 ] as const;
 
 /**
- * Where a section's settings are kept, and when they take effect, as its tag
- * says. The Overview lists what differs by where it is kept, so it's plain
- * what a link carries.
+ * Where a section's settings are kept, as its tag says. The Overview lists
+ * what differs by it, so it's plain what a link carries.
  */
-export const LAB_SETTINGS_APPLIES = {
-  reload: { kept: 'In the URL', when: 'applies on reload' },
-  server: {
-    kept: "On the lab's server, for every tab",
-    when: 'applies on reload'
-  },
-  now: {
-    kept: 'In this browser, where the library reads them',
-    when: 'applies at once'
-  }
+export const LAB_SETTINGS_KEPT = {
+  url: 'In the URL',
+  browser: 'In this browser, where the library reads them'
 } as const;
 
 /** A section of Settings: a page of its own, with what it sets. */
@@ -100,8 +83,8 @@ export interface LabSettingsSection {
   path: string;
   label: string;
   area: (typeof LAB_SETTINGS_AREAS)[number];
-  /** How its settings take effect; none for a readout. */
-  applies?: keyof typeof LAB_SETTINGS_APPLIES;
+  /** Where its settings are kept; none for a readout. */
+  kept?: keyof typeof LAB_SETTINGS_KEPT;
   /** What it sets, under its title. */
   lead: string;
   fields: LabField[];
@@ -120,7 +103,6 @@ export const LAB_LOG_LEVELS = [
   { label: 'error — errors only', value: 'error' }
 ];
 
-/** How the lab starts; each is read once, at startup, from the address. */
 const DESTINATIONS: { label: string; value: LabOptions['destination'] }[] = [
   { label: 'rum — the RUM sink, to the mock backend', value: 'rum' },
   { label: 'noop — nothing is sent', value: 'noop' },
@@ -179,7 +161,7 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
     path: 'app-identity',
     label: 'App identity',
     area: 'Library',
-    applies: 'reload',
+    kept: 'url',
     lead: "What the telemetry says it comes from: the application, its environment and version, and the namespace of the library's event types.",
     fields: [
       {
@@ -216,7 +198,7 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
     path: 'delivery',
     label: 'Delivery',
     area: 'Library',
-    applies: 'reload',
+    kept: 'url',
     lead: 'Whether the library sends telemetry, where it goes and over which broadcast channel, and whether the lab batches its logs.',
     fields: [
       {
@@ -255,7 +237,7 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
     path: 'scenarios',
     label: 'Scenarios',
     area: 'Library',
-    applies: 'reload',
+    kept: 'url',
     lead: 'Whether scenarios are recorded, and how they time out, count their steps, and report them.',
     fields: [
       {
@@ -313,7 +295,7 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
     path: 'bi-events',
     label: 'BI events',
     area: 'Library',
-    applies: 'reload',
+    kept: 'url',
     lead: 'Whether the library sends BI events, how it drops repeated ones, and whether it redacts their payloads.',
     fields: [
       {
@@ -350,7 +332,7 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
     path: 'logging',
     label: 'Logging',
     area: 'Library',
-    applies: 'reload',
+    kept: 'url',
     lead: "Whether the library's loggers write, and how they filter, mirror and redact records.",
     fields: [
       {
@@ -395,7 +377,7 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
     path: 'privacy',
     label: 'Privacy & redaction',
     area: 'Library',
-    applies: 'reload',
+    kept: 'url',
     lead: 'What the library redacts from everything it sends: long strings and stacks, URL queries, and the keys and values that match a pattern.',
     fields: [
       {
@@ -477,7 +459,7 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
     path: 'event-inspector',
     label: 'Event Inspector',
     area: 'Library',
-    applies: 'reload',
+    kept: 'url',
     lead: 'Whether the inspector is there and how it opens, and how much it keeps and shows.',
     fields: [
       {
@@ -507,7 +489,7 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
         section: 'inspector',
         key: 'captureBeforeOpen',
         label: 'Keep events from before opening',
-        help: "Events of each kind kept from the app's start, to show what happened before it opened. 0 keeps none, and spares copying every event."
+        help: "Events of each kind kept from the app's start, to show what happened before it opened. 0 keeps none, and spares copying every event. Once it keeps some, a change applies from the next page load."
       },
       {
         kind: 'shortcuts',
@@ -522,8 +504,8 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
     path: 'rum-broker',
     label: 'RUM broker',
     area: 'Mock backend',
-    applies: 'server',
-    lead: "How the mock RUM broker answers /rum/init, and the RUM telemetries it names. The lab's server keeps them, for every tab.",
+    kept: 'url',
+    lead: 'How the mock RUM broker answers /rum/init, and the RUM telemetries it names. A change starts RUM again.',
     fields: [
       {
         kind: 'select',
@@ -546,8 +528,8 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
     path: 'app-monitor',
     label: 'App monitor',
     area: 'Mock backend',
-    applies: 'server',
-    lead: "The app monitor config the mock broker lays over its answer: the settings most worth trying, and the JSON, which has the rest and is what is sent. The lab's server keeps it, for every tab.",
+    kept: 'url',
+    lead: 'The app monitor config the mock broker lays over its answer: the settings most worth trying, and the JSON, which has the rest and is what is sent. A change starts RUM again.',
     fields: [
       {
         kind: 'number',
@@ -627,8 +609,8 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
     path: 'debug-flags',
     label: 'Debug flags',
     area: 'Diagnostics',
-    applies: 'now',
-    lead: "Console lines for what is sent. The library reads them from this browser's localStorage on every event, as in your app, so they apply at once, without a reload, and are never waiting to be applied. A link doesn't carry them.",
+    kept: 'browser',
+    lead: "Console lines for what is sent. The library reads them from this browser's localStorage on every event, as in your app. A link doesn't carry them.",
     fields: [
       {
         kind: 'switch',
@@ -657,7 +639,7 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
     path: 'json',
     label: 'Configuration as JSON',
     area: 'Advanced',
-    applies: 'reload',
+    kept: 'url',
     lead: "The library's settings from every section, as JSON. Edit it to paste a whole configuration, or to set what has no control.",
     fields: []
   },
@@ -665,7 +647,7 @@ export const LAB_SETTINGS_SECTIONS: LabSettingsSection[] = [
     path: 'effective',
     label: 'Effective configuration',
     area: 'Advanced',
-    lead: 'What the library was given on this load, read back from its tokens.',
+    lead: 'What the library was given, read back from its tokens.',
     fields: []
   }
 ];

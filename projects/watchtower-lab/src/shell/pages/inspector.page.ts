@@ -1,4 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject
+} from '@angular/core';
 import {
   UwtBITelemetryService,
   UwtLoggerService,
@@ -6,20 +11,16 @@ import {
   UwtTelemetryMonitor,
   UwtTelemetryPublishInput
 } from '@absaoss-cps/ngx-ui-watchtower';
-import {
-  UWT_EVENT_INSPECTOR_CONFIG,
-  UwtEventInspectorService,
-  UwtInspectorDock
-} from '@absaoss-cps/ngx-ui-watchtower/event-inspector';
+import { UwtInspectorDock } from '@absaoss-cps/ngx-ui-watchtower/event-inspector';
 import {
   CpsButtonComponent,
   CpsButtonToggleComponent,
   CpsSwitchComponent
 } from 'cps-ui-kit';
 import { LabLayout } from '../../lab/lab-layout.service';
+import { LabRun } from '../../lab/lab-run.service';
 import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
 import { labDescribeShortcut } from '../../lab/lab-shortcuts.component';
-import { LAB_OPTIONS } from '../shell.config';
 
 const DOCKS: { value: UwtInspectorDock; label: string }[] = [
   { value: 'dialog', label: 'Dialog' },
@@ -45,14 +46,14 @@ const DOCKS: { value: UwtInspectorDock; label: string }[] = [
         Shows, live, what this app hands to its telemetry destinations, with
         events to try it on below.
       </p>
-      @if (off) {
+      @if (off()) {
         <p>
           It is turned off in this run, so it can't be opened.
           <lab-setting-link setting="start.inspector" label="Turn on" />
         </p>
-      } @else if (shortcuts) {
+      } @else if (shortcuts()) {
         <p>
-          Shortcut: {{ shortcuts }}.
+          Shortcut: {{ shortcuts() }}.
           <lab-setting-link setting="inspector.shortcuts" />
         </p>
       } @else {
@@ -72,15 +73,15 @@ const DOCKS: { value: UwtInspectorDock; label: string }[] = [
             [options]="docks"
             [radioNavigation]="false"
             [equalWidths]="false"
-            [disabled]="off"
-            [value]="inspector.dock()"
-            (valueChanged)="inspector.setDock($event)" />
+            [disabled]="off()"
+            [value]="inspector().dock()"
+            (valueChanged)="inspector().setDock($event)" />
           <cps-button
             class="lab-apart"
             label="Close"
             type="outlined"
-            [disabled]="!inspector.isOpen()"
-            (clicked)="inspector.close()" />
+            [disabled]="!inspector().isOpen()"
+            (clicked)="inspector().close()" />
         </div>
         <cps-switch
           label="Keep the fixed header and status bar beside a pane (--uwt-inspector-inset-*)"
@@ -99,7 +100,7 @@ const DOCKS: { value: UwtInspectorDock; label: string }[] = [
         </div>
         <p>
           Open, the inspector keeps the latest
-          {{ config.maxEventsPerSection }} events of each kind.
+          {{ config().maxEventsPerSection }} events of each kind.
           <lab-setting-link setting="inspector.maxEventsPerSection" />
         </p>
       </div>
@@ -120,7 +121,8 @@ const DOCKS: { value: UwtInspectorDock; label: string }[] = [
         </div>
         <p>
           The inspector shows only the start of a payload longer than
-          {{ config.maxPayloadCharsInView.toLocaleString('en-US') }} characters.
+          {{ config().maxPayloadCharsInView.toLocaleString('en-US') }}
+          characters.
           <lab-setting-link setting="inspector.maxPayloadCharsInView" />
         </p>
       </div>
@@ -128,15 +130,19 @@ const DOCKS: { value: UwtInspectorDock; label: string }[] = [
   `
 })
 export class InspectorPage {
-  protected readonly inspector = inject(UwtEventInspectorService);
+  private readonly run = inject(LabRun);
+  protected readonly inspector = this.run.inspector;
   protected readonly layout = inject(LabLayout);
-  protected readonly off = inject(LAB_OPTIONS).inspector === 'off';
-  protected readonly config = inject(UWT_EVENT_INSPECTOR_CONFIG);
+  protected readonly off = computed(
+    () => this.run.options().inspector === 'off'
+  );
+
+  protected readonly config = computed(() => this.run.config().inspector);
   protected readonly docks = DOCKS;
   /** Those in effect, whichever setting they come from; empty for none. */
-  protected readonly shortcuts = this.config.shortcuts
-    .map(labDescribeShortcut)
-    .join(' or ');
+  protected readonly shortcuts = computed(() =>
+    this.config().shortcuts.map(labDescribeShortcut).join(' or ')
+  );
 
   private readonly bi = inject(UwtBITelemetryService);
   private readonly scenarios = inject(UwtScenarioTelemetryService);

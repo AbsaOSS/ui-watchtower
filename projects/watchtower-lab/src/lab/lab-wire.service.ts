@@ -32,38 +32,6 @@ export interface LabRumEvent {
   details: Record<string, unknown>;
 }
 
-export type LabBrokerMode =
-  | 'ok'
-  | 'null'
-  | 'fail'
-  | 'short-expiry'
-  | 'flaky'
-  | 'invalid'
-  | 'null-on-refresh'
-  | 'no-credentials-on-refresh';
-
-/** RUM's own telemetries, as the mock broker names them. */
-export const LAB_TELEMETRIES = [
-  'errors',
-  'performance',
-  'interaction',
-  'http',
-  'replay'
-] as const;
-
-export type LabTelemetry = (typeof LAB_TELEMETRIES)[number];
-
-/** RUM's telemetries as people read them: `default`, `none`, or a list. */
-export function labTelemetriesLabel(
-  telemetries: readonly string[] | null
-): string {
-  return telemetries === null ? 'default' : telemetries.join(', ') || 'none';
-}
-
-function sameJson(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-
 function field(payload: unknown, key: string): string {
   const value = (payload as Record<string, unknown> | null)?.[key];
   return value === undefined || value === null ? '' : String(value);
@@ -130,29 +98,11 @@ const labFetch =
  */
 @Injectable({ providedIn: 'root' })
 export class LabWire {
-  /** Whether the mock backend has answered yet. */
-  readonly polled = signal(false);
   readonly batches = signal(0);
   readonly rum = signal<readonly LabRumEvent[]>([]);
   readonly logs = signal<readonly UwtLogRecord[]>([]);
   /** What the lab's own sink received, with `?destination=custom`. */
   readonly custom = signal<readonly LabCustomEntry[]>([]);
-  readonly brokerMode = signal<LabBrokerMode>('ok');
-
-  // The next two change only when their content does: each poll brings new
-  // objects, and a draft built from them would be reset under the user's
-  // typing.
-
-  /** Laid over the broker's app monitor config. */
-  readonly brokerConfig = signal<Record<string, unknown>>(
-    {},
-    { equal: sameJson }
-  );
-
-  /** RUM telemetries the broker names; `null` for the library's default. */
-  readonly telemetries = signal<readonly LabTelemetry[] | null>(null, {
-    equal: sameJson
-  });
 
   /** The library's own events, as opposed to RUM's page views and timings. */
   readonly libraryEvents = computed(
@@ -172,20 +122,15 @@ export class LabWire {
 
   async refresh(): Promise<void> {
     try {
-      const [rum, logs, custom, state] = await Promise.all([
+      const [rum, logs, custom] = await Promise.all([
         labFetch('/__lab/rum').then((r) => r.json()),
         labFetch('/__lab/logs').then((r) => r.json()),
-        labFetch('/__lab/custom').then((r) => r.json()),
-        labFetch('/__lab/state').then((r) => r.json())
+        labFetch('/__lab/custom').then((r) => r.json())
       ]);
       this.batches.set(rum.batches);
       this.rum.set(rum.events);
       this.logs.set(logs);
       this.custom.set(custom);
-      this.brokerMode.set(state.brokerMode);
-      this.brokerConfig.set(state.brokerConfig);
-      this.telemetries.set(state.telemetries);
-      this.polled.set(true);
     } catch {
       // The mock backend isn't running: `npm run lab` starts it.
     }
@@ -194,37 +139,5 @@ export class LabWire {
   async reset(): Promise<void> {
     await labFetch('/__lab/reset', { method: 'POST' });
     await this.refresh();
-  }
-
-  /** The broker answers the next `/rum/init` this way; reload to apply it. */
-  async setBrokerMode(mode: LabBrokerMode): Promise<void> {
-    await labFetch('/__lab/broker-mode', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ mode })
-    });
-    this.brokerMode.set(mode);
-  }
-
-  /** Laid over the broker's next answer; reload to apply it. */
-  async setBrokerConfig(config: Record<string, unknown>): Promise<void> {
-    await labFetch('/__lab/broker-config', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ config })
-    });
-    this.brokerConfig.set(config);
-  }
-
-  /** The broker names these in its next answer; reload to apply them. */
-  async setTelemetries(
-    telemetries: readonly LabTelemetry[] | null
-  ): Promise<void> {
-    await labFetch('/__lab/telemetries', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ telemetries })
-    });
-    this.telemetries.set(telemetries);
   }
 }

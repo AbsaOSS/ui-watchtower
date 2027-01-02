@@ -3,14 +3,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  inject,
-  signal
+  inject
 } from '@angular/core';
 import {
-  UWT_BI_TELEMETRY_CONFIG,
-  UWT_LOG_CONFIG,
-  UWT_REDACT_CONFIG,
-  UWT_SCENARIO_TELEMETRY_CONFIG,
   UwtBITelemetryService,
   UwtLoggerService,
   UwtScenarioTelemetryService,
@@ -20,7 +15,9 @@ import {
 } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonComponent, CpsTextareaComponent } from 'cps-ui-kit';
 import { LabResultsComponent } from '../../lab/lab-results.component';
+import { LabRun } from '../../lab/lab-run.service';
 import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
+import { LabWorkspace } from '../../lab/lab-workspace.service';
 
 /** Values that must never leave the browser as they are. */
 const PERSONAL = {
@@ -49,16 +46,16 @@ const SHAPES = ['email', 'creditCard', 'ssn', 'ipv4', 'phone'] as const;
       <p>
         Each button sends the values
         {{
-          missed || unredacted.length > 0
+          missed() || unredacted().length > 0
             ? 'below.'
             : 'below: none of them should appear as they are — not in the Event Inspector, not on the wire.'
         }}
         Passwords and tokens are known by their key, the rest by how they look
-        (scanValuePatterns): {{ scanned || 'none' }}.
-        {{ missed ? 'Not looked for in this run: ' + missed + '.' : '' }}
+        (scanValuePatterns): {{ scanned() || 'none' }}.
+        {{ missed() ? 'Not looked for in this run: ' + missed() + '.' : '' }}
         <lab-setting-link setting="redaction.scanValuePatterns" />
       </p>
-      @for (concern of unredacted; track concern.setting) {
+      @for (concern of unredacted(); track concern.setting) {
         <p>
           Redaction is off for {{ concern.name }}: only passwords, tokens and
           the like are removed there.
@@ -87,7 +84,7 @@ const SHAPES = ['email', 'creditCard', 'ssn', 'ipv4', 'phone'] as const;
           <p>
             Logged as errors: a string is scrubbed, an object is reduced to its
             type, and an HTTP error keeps its status
-            {{ stripsQuery ? 'but not' : 'and' }} its URL's query.
+            {{ stripsQuery() ? 'but not' : 'and' }} its URL's query.
             <lab-setting-link setting="redaction.stripUrlQuery" />
           </p>
           <div class="lab-actions">
@@ -138,55 +135,49 @@ const SHAPES = ['email', 'creditCard', 'ssn', 'ipv4', 'phone'] as const;
 })
 export class PrivacyPage {
   protected readonly personal = JSON.stringify(PERSONAL, null, 2);
-  protected readonly sent = signal('');
+  private readonly workspace = inject(LabWorkspace);
+  protected readonly sent = this.workspace.signal('privacy.readout', '');
 
   private readonly biTelemetry = inject(UwtBITelemetryService);
   private readonly scenarios = inject(UwtScenarioTelemetryService);
   private readonly logger = inject(UwtLoggerService).getLogger('privacy');
-  private readonly redaction = inject(UWT_REDACT_CONFIG);
-  private readonly logRedact = inject(UWT_LOG_CONFIG).redact;
+  private readonly config = inject(LabRun).config;
+  private readonly redaction = computed(() => this.config().redaction);
 
-  protected readonly scanned = SHAPES.filter((shape) =>
-    this.redaction.scanValuePatterns.includes(shape)
-  ).join(', ');
-
-  protected readonly missed = SHAPES.filter(
-    (shape) => !this.redaction.scanValuePatterns.includes(shape)
-  ).join(', ');
+  protected readonly scanned = computed(() => this.shapes(true));
+  protected readonly missed = computed(() => this.shapes(false));
 
   /** What is sent without its patterns looked for, by its own setting. */
-  protected readonly unredacted = [
-    {
-      name: 'BI events',
-      setting: 'bi.redact',
-      on: inject(UWT_BI_TELEMETRY_CONFIG).redact
-    },
-    { name: 'logs', setting: 'logging.redact', on: this.logRedact },
-    {
-      name: 'scenarios',
-      setting: 'scenarios.redact',
-      on: inject(UWT_SCENARIO_TELEMETRY_CONFIG).redact
-    }
-  ].filter(({ on }) => !on);
+  protected readonly unredacted = computed(() => {
+    const { bi, logging, scenarios } = this.config();
+    return [
+      { name: 'BI events', setting: 'bi.redact', on: bi.redact },
+      { name: 'logs', setting: 'logging.redact', on: logging.redact },
+      { name: 'scenarios', setting: 'scenarios.redact', on: scenarios.redact }
+    ].filter(({ on }) => !on);
+  });
 
-  protected readonly stripsQuery =
-    this.redaction.stripUrlQuery && this.logRedact;
+  protected readonly stripsQuery = computed(
+    () => this.redaction().stripUrlQuery && this.config().logging.redact
+  );
 
-  protected readonly text = signal(
+  protected readonly text = this.workspace.signal(
+    'privacy.text',
     `Mail ${PERSONAL.email} from https://shop.example/orders?token=abc`
   );
 
   protected readonly scrubbed = computed(() => {
     const text = this.text();
+    const redaction = this.redaction();
     return JSON.stringify(
       {
-        uwtScrubString: uwtScrubString(text, this.redaction),
+        uwtScrubString: uwtScrubString(text, redaction),
         uwtRedactMetadata: uwtRedactMetadata(
           { note: text, password: text },
-          this.redaction
+          redaction
         ),
         uwtNormalizeError: uwtNormalizeError(new Error(text), {
-          ...this.redaction,
+          ...redaction,
           includeStack: false
         })
       },
@@ -194,6 +185,13 @@ export class PrivacyPage {
       2
     );
   });
+
+  /** The shapes looked for, or the ones that aren't. */
+  private shapes(scanned: boolean): string {
+    return SHAPES.filter(
+      (shape) => this.redaction().scanValuePatterns.includes(shape) === scanned
+    ).join(', ');
+  }
 
   protected bi(): void {
     this.biTelemetry.track('lab_privacy_checked', PERSONAL);

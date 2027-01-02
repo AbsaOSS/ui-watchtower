@@ -3,8 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  inject,
-  signal
+  inject
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, switchMap } from 'rxjs';
@@ -166,10 +165,8 @@ export class ScenariosPage {
     JSON.stringify(this.live.record(), null, 2)
   );
 
-  /** The last result: the live scenario's, if it ended on another page. */
-  protected readonly readout = signal(
-    this.live.phase() === 'ended' ? this.sofar() : ''
-  );
+  /** The last result: the live scenario's, even if it ended on another page. */
+  protected readonly readout = this.live.result;
 
   protected readonly searches = new Subject<number>();
 

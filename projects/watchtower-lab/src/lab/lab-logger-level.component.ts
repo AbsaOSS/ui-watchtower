@@ -5,12 +5,9 @@ import {
   inject,
   input
 } from '@angular/core';
-import {
-  UWT_LOG_CONFIG,
-  UwtLoggerName,
-  UwtLogLevel
-} from '@absaoss-cps/ngx-ui-watchtower';
-import { LAB_OPTIONS, labOff } from './lab-options';
+import { UwtLoggerName, UwtLogLevel } from '@absaoss-cps/ngx-ui-watchtower';
+import { labOff } from './lab-options';
+import { LabRun } from './lab-run.service';
 import { LabSettingLinkComponent } from './lab-setting-link.component';
 
 const WRITES: Record<UwtLogLevel, string> = {
@@ -29,7 +26,7 @@ const WRITES: Record<UwtLogLevel, string> = {
   imports: [LabSettingLinkComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (on) {
+    @if (on()) {
       <p>
         This logger's level is <code>{{ level() }}</code
         >: {{ writes() }}.
@@ -41,11 +38,17 @@ const WRITES: Record<UwtLogLevel, string> = {
 export class LabLoggerLevelComponent {
   readonly logger = input.required<UwtLoggerName>();
 
-  private readonly config = inject(UWT_LOG_CONFIG);
-  protected readonly on = labOff(inject(LAB_OPTIONS), ['logging']).length === 0;
+  private readonly run = inject(LabRun);
+  private readonly config = computed(() => this.run.config().logging);
+  protected readonly on = computed(
+    () => labOff(this.run.options(), ['logging']).length === 0
+  );
 
-  private readonly own = computed(() => this.config.levels?.[this.logger()]);
-  protected readonly level = computed(() => this.own() ?? this.config.minLevel);
+  private readonly own = computed(() => this.config().levels?.[this.logger()]);
+  protected readonly level = computed(
+    () => this.own() ?? this.config().minLevel
+  );
+
   protected readonly writes = computed(() => WRITES[this.level()]);
   protected readonly setting = computed(() =>
     this.own() ? 'logging.levels' : 'logging.minLevel'

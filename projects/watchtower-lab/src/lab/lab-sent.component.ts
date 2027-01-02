@@ -6,13 +6,12 @@ import {
   input
 } from '@angular/core';
 import { UwtTelemetryObservedEvent } from '@absaoss-cps/ngx-ui-watchtower';
-import { LabActivity } from './lab-activity.service';
+import { LabActivity, LabSentEvent } from './lab-activity.service';
 import { LabOffComponent } from './lab-off.component';
-import { LAB_OPTIONS, LabFeature, labOff } from './lab-options';
-import { LabRumCredentialsProvider } from './lab-rum-credentials.provider';
+import { LabFeature, labOff } from './lab-options';
+import { LabRun } from './lab-run.service';
 import { LabStoppedComponent } from './lab-stopped.component';
 import { LAB_USER_NAMES } from './lab-users';
-import { labArrivals, LabWire } from './lab-wire.service';
 
 /** How many cards are shown, newest first. */
 const SHOWN = 10;
@@ -21,7 +20,7 @@ type Tone = 'success' | 'info' | 'warn' | 'error' | 'neutral';
 
 /** An event as Explore shows it: in plain words, with the raw JSON a click away. */
 interface LabCard {
-  sequence: number;
+  id: number;
   kind: string;
   name: string;
   outcome: string;
@@ -81,7 +80,7 @@ function metadataFacts(metadata: unknown): string[] {
 
 function card(
   event: UwtTelemetryObservedEvent
-): Omit<LabCard, 'sequence' | 'trail' | 'received' | 'json'> {
+): Omit<LabCard, 'id' | 'trail' | 'received' | 'json'> {
   // A forwarded payload is plain JSON: read every field as possibly absent.
   const p = event.payload as Fields;
   const facts: string[] = [];
@@ -146,7 +145,7 @@ function card(
 /**
  * Explore's readout: what the app handed over, as readable cards, each
  * following its event to where it is received. `match` picks a topic's
- * events from everything sent since the page loaded.
+ * events from everything sent.
  */
 @Component({
   selector: 'lab-sent',
@@ -166,7 +165,7 @@ function card(
       }
     } @else {
       <ol class="lab-sent__list">
-        @for (card of cards(); track card.sequence) {
+        @for (card of cards(); track card.id) {
           <li class="lab-sent__card">
             <p class="lab-sent__title">
               <span class="lab-sent__kind">{{ card.kind }}</span>
@@ -213,16 +212,14 @@ export class LabSentComponent {
   readonly empty = input('Nothing yet: try one of the buttons.');
 
   private readonly activity = inject(LabActivity);
-  private readonly wire = inject(LabWire);
-  private readonly options = inject(LAB_OPTIONS);
-  private readonly destination = this.options.destination;
-  private readonly startup = inject(LabRumCredentialsProvider).startup;
+  private readonly run = inject(LabRun);
 
   /** Nothing these examples do sends anything in this run. */
   protected readonly allOff = computed(
     () =>
-      !this.options.telemetry ||
-      labOff(this.options, this.features()).length === this.features().length
+      !this.run.options().telemetry ||
+      labOff(this.run.options(), this.features()).length ===
+        this.features().length
   );
 
   /** Whether any of it goes to RUM: logs have a backend of their own. */
@@ -230,24 +227,21 @@ export class LabSentComponent {
     this.features().some((feature) => feature !== 'logging')
   );
 
-  private readonly arrived = computed(() =>
-    labArrivals(this.wire.rum(), this.wire.custom(), this.wire.logs())
-  );
-
   protected readonly cards = computed<LabCard[]>(() => {
-    const arrived = this.arrived();
+    const arrived = this.activity.arrived();
     const match = this.match();
     return this.activity
       .events()
-      .filter(match)
+      .filter(({ event }) => match(event))
       .slice(0, SHOWN)
-      .map((event) => {
+      .map((sent) => {
+        const { id, event } = sent;
         const received = arrived(event);
         return {
           ...card(event),
-          sequence: event.sequence,
+          id,
           received,
-          trail: this.trail(event, received),
+          trail: this.trail(sent, received),
           json: JSON.stringify(event.payload, null, 2)
         };
       });
@@ -259,16 +253,16 @@ export class LabSentComponent {
     return latest ? `${latest.kind} ${latest.name}: ${latest.trail}` : '';
   });
 
-  private trail(event: UwtTelemetryObservedEvent, received: boolean): string {
+  private trail({ event, to }: LabSentEvent, received: boolean): string {
     if (event.destination === 'log-provider') {
       return received
         ? '✓ Received by the log backend'
         : 'Handed to the log backend, waiting to be sent';
     }
-    if (this.destination === 'noop') {
+    if (to.name === 'noop') {
       return 'Handed to the noop destination, which sends nothing';
     }
-    if (this.destination === 'custom') {
+    if (to.name === 'custom') {
       return received
         ? "✓ Received by the lab's own sink"
         : "Handed to the lab's own sink, waiting to be sent";
@@ -276,12 +270,13 @@ export class LabSentComponent {
     if (received) {
       return '✓ Received by RUM';
     }
-    // How the mock broker answered this page load.
-    const mode = this.startup()?.mode;
-    return mode === 'null' || mode === 'invalid'
-      ? 'Handed to RUM, which is off for this page: not sent'
-      : mode === 'fail'
-        ? "Handed to RUM, which hasn't started"
-        : 'Handed to RUM, waiting to be sent';
+    // As the mock broker answered when RUM was started, that time.
+    return to.rum === 'null' || to.rum === 'invalid'
+      ? 'Handed to RUM, which was off: not sent'
+      : to.id !== this.run.destination().id
+        ? 'Handed to RUM before it started again: not received'
+        : to.rum === 'fail'
+          ? "Handed to RUM, which hasn't started"
+          : 'Handed to RUM, waiting to be sent';
   }
 }

@@ -4,6 +4,7 @@ import {
   openLab,
   Page,
   press,
+  reload,
   sessionStarted,
   settingsSection,
   test
@@ -19,9 +20,8 @@ async function choose(page: Page, label: string, option: string) {
   await page.getByRole('option', { name: new RegExp(`^${option}`) }).click();
 }
 
-test('Settings sets the broker, all at once with Apply and reload; the header tells this load from the next', async ({
-  page,
-  backend
+test("Settings sets the mock broker: its answer, the telemetries and what is laid over the app monitor's config", async ({
+  page
 }) => {
   await openLab(page, 'settings/rum-broker');
   await choose(page, 'Answer /rum/init with', 'null —');
@@ -35,31 +35,22 @@ test('Settings sets the broker, all at once with Apply and reload; the header te
     name: 'Laid over the app monitor config (JSON)'
   });
   await overlay.fill('{ "sessionSampleRate": 0 }');
-  // Past the lab's next poll of the backend, the draft is still there.
-  await page.waitForTimeout(2000);
-  await expect(overlay).toHaveValue('{ "sessionSampleRate": 0 }');
-  // Nothing is set until applied: not the mode, the list, or the overlay.
-  const { brokerMode, telemetries, brokerConfig } = await backend.state();
-  expect({ brokerMode, telemetries, brokerConfig }).toEqual({
-    brokerMode: 'ok',
-    telemetries: null,
-    brokerConfig: {}
-  });
-
-  await press(page, 'Apply and reload');
   // Its answer, the telemetries and the sample rate.
   await expect(page.locator('.lab-changed')).toHaveText(/settings:\s+3\s*$/);
-  expect(await backend.state()).toMatchObject({
-    brokerMode: 'null',
-    telemetries: ['errors', 'performance', 'http', 'replay'],
-    brokerConfig: { sessionSampleRate: 0 }
+  // Applied, the text stays as typed, and so it does through a reload.
+  await page.waitForTimeout(1000);
+  await expect(overlay).toHaveValue('{ "sessionSampleRate": 0 }');
+  await reload(page);
+  await expect(overlay).toHaveValue('{ "sessionSampleRate": 0 }');
+
+  // And the broker answers with them.
+  await settingsSection(page, 'RUM broker');
+  const answer = page.waitForResponse(/\/rum\/init/);
+  await choose(page, 'Answer /rum/init with', 'ok —');
+  expect((await (await answer).json()).config).toMatchObject({
+    sessionSampleRate: 0,
+    telemetries: ['errors', 'performance', 'http', 'replay']
   });
-  // After the reload, the fields show what is set.
-  await expect(
-    page.getByRole('textbox', {
-      name: 'Laid over the app monitor config (JSON)'
-    })
-  ).toHaveValue('{"sessionSampleRate":0}');
 });
 
 test('the mock backend keeps only what has the shape it stores', async ({
@@ -83,28 +74,41 @@ test("another site's page can't change the mock backend", async ({
   request,
   backend
 }) => {
-  const res = await request.post('/__lab/broker-mode', {
-    data: { mode: 'null' },
+  await request.post('/api/logs', {
+    data: [{ level: 'warn', message: 'Still here' }]
+  });
+  const res = await request.post('/__lab/reset', {
     headers: { Origin: 'https://elsewhere.example' }
   });
 
   expect(res.status()).toBe(403);
-  expect((await backend.state()).brokerMode).toBe('ok');
+  expect(await backend.logs()).toHaveLength(1);
 });
 
-test('a broker overlay that is not JSON stops Apply, and sets nothing', async ({
-  page,
-  backend
+test("a link can't have RUM send to another endpoint", async ({ page }) => {
+  const answer = page.waitForResponse(/\/rum\/init/);
+  await openLab(page, 'bi', {
+    broker: { endpoint: 'https://elsewhere.example' }
+  });
+  expect((await (await answer).json()).config.endpoint).toBe(
+    new URL(page.url()).origin
+  );
+});
+
+test('a broker overlay that is not JSON says so, and sets nothing', async ({
+  page
 }) => {
   await openLab(page, 'settings/app-monitor');
   await page
     .getByRole('textbox', { name: 'Laid over the app monitor config (JSON)' })
     .fill('[1, 2]');
-  await press(page, 'Apply and reload');
   await expect(page.locator('lab-settings-page')).toContainText(
-    'Not a JSON object.'
+    'Not applied. Not a JSON object.'
   );
-  expect((await backend.state()).brokerConfig).toEqual({});
+  // Past the pause in which what is typed applies.
+  await page.waitForTimeout(600);
+  await expect(page.locator('.lab-changed')).toHaveCount(0);
+  expect(new URL(page.url()).search).toBe('');
 });
 
 test("the tables show what arrived, RUM's own events on request, until a confirmed Reset empties them", async ({

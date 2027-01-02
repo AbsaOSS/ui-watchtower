@@ -44,7 +44,13 @@ async function adding(page: Page, kind: string) {
 /** Opens a step that nothing ends but the reader. */
 async function openByHand(page: Page, name: string) {
   await choose(page, 'What it does', 'Nothing: I end it myself');
-  await fill(card(page), 'Step name', name);
+  // The name it suggests can come between selecting the old text and typing.
+  await expect(async () => {
+    await fill(card(page), 'Step name', name);
+    await expect(
+      card(page).getByRole('textbox', { name: 'Step name' })
+    ).toHaveValue(name, { timeout: 500 });
+  }).toPass();
   await press(page, 'Add step');
 }
 
@@ -184,11 +190,7 @@ test("with a step's event sent as it closes, the backend and the Event Inspector
   );
   await openLab(page, 'scenarios');
   await card(page).locator('label.cps-switch').click();
-  const loaded = page.waitForEvent('load');
-  await press(page, 'Apply and reload');
-  await loaded;
   await expect(page).toHaveURL(/scenarios\.emitLifecycleEvents=true/);
-  await expect(page.locator('html[data-lab-ready]')).toHaveCount(1);
 
   await press(page, 'Event Inspector');
   const events = page.locator('uwt-inspector-timeline');

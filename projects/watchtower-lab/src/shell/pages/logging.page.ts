@@ -1,19 +1,21 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   signal
 } from '@angular/core';
 import {
-  UWT_LOG_CONFIG,
   UwtLoggerService,
   UwtScenarioTelemetryService
 } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonComponent, CpsTextareaComponent } from 'cps-ui-kit';
 import { LabLoggerLevelComponent } from '../../lab/lab-logger-level.component';
-import { LAB_OPTIONS, labOff } from '../../lab/lab-options';
+import { labOff } from '../../lab/lab-options';
 import { LabResultsComponent } from '../../lab/lab-results.component';
+import { LabRun } from '../../lab/lab-run.service';
 import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
+import { LabWorkspace } from '../../lab/lab-workspace.service';
 import { parseJsonObject } from '../../lab/lab-json';
 
 @Component({
@@ -31,7 +33,7 @@ import { parseJsonObject } from '../../lab/lab-json';
       <h1>Logging</h1>
       <p>
         Records go to the lab's mock log backend. Errors
-        {{ config.mirrorErrorsToRum ? 'are also' : "aren't" }} mirrored to RUM
+        {{ config().mirrorErrorsToRum ? 'are also' : "aren't" }} mirrored to RUM
         (mirrorErrorsToRum).
         <lab-setting-link setting="logging.mirrorErrorsToRum" />
       </p>
@@ -56,11 +58,11 @@ import { parseJsonObject } from '../../lab/lab-json';
           <lab-logger-level logger="noisy" />
           <div class="lab-actions">
             <cps-button
-              [label]="'log (' + noisyLog + ')'"
+              [label]="'log (' + noisyLog() + ')'"
               type="outlined"
               (clicked)="noisy.log('Not written')" />
             <cps-button
-              [label]="'warn (' + noisyWarn + ')'"
+              [label]="'warn (' + noisyWarn() + ')'"
               (clicked)="noisy.warn('A noisy warning')" />
           </div>
         </div>
@@ -105,24 +107,33 @@ import { parseJsonObject } from '../../lab/lab-json';
   `
 })
 export class LoggingPage {
-  protected readonly readout = signal('');
-  protected readonly filter = signal('{ "logger": "lab", "limit": 20 }');
+  private readonly workspace = inject(LabWorkspace);
+  protected readonly readout = this.workspace.signal('logging.readout', '');
+  protected readonly filter = this.workspace.signal(
+    'logging.filter',
+    '{ "logger": "lab", "limit": 20 }'
+  );
+
   protected readonly filterError = signal('');
 
-  protected readonly config = inject(UWT_LOG_CONFIG);
+  private readonly run = inject(LabRun);
+  protected readonly config = computed(() => this.run.config().logging);
   /** The least severe level the noisy logger writes; none with logging off. */
-  private readonly noisyLevel =
-    labOff(inject(LAB_OPTIONS), ['logging']).length > 0
+  private readonly noisyLevel = computed(() =>
+    labOff(this.run.options(), ['logging']).length > 0
       ? undefined
-      : (this.config.levels?.noisy ?? this.config.minLevel);
+      : (this.config().levels?.noisy ?? this.config().minLevel)
+  );
 
-  protected readonly noisyLog =
-    this.noisyLevel === 'log' ? 'written' : 'dropped';
+  protected readonly noisyLog = computed(() =>
+    this.noisyLevel() === 'log' ? 'written' : 'dropped'
+  );
 
-  protected readonly noisyWarn =
-    this.noisyLevel === 'log' || this.noisyLevel === 'warn'
+  protected readonly noisyWarn = computed(() =>
+    this.noisyLevel() === 'log' || this.noisyLevel() === 'warn'
       ? 'written'
-      : 'dropped';
+      : 'dropped'
+  );
 
   private readonly logger = inject(UwtLoggerService);
   protected readonly lab = this.logger.getLogger('lab');

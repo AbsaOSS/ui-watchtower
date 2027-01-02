@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DOCUMENT,
   inject
 } from '@angular/core';
 import {
@@ -11,10 +10,11 @@ import {
   UwtTelemetryObservedEvent
 } from '@absaoss-cps/ngx-ui-watchtower';
 import { CpsButtonComponent } from 'cps-ui-kit';
-import { LabRumCredentialsProvider } from '../../lab/lab-rum-credentials.provider';
+import { LabBrokerMode } from '../../lab/lab-options';
+import { LabRun } from '../../lab/lab-run.service';
 import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
+import { LabSettings } from '../../lab/lab-settings.service';
 import { LabTopicComponent } from '../../lab/lab-topic.component';
-import { LabBrokerMode, LabWire } from '../../lab/lab-wire.service';
 
 /** The mock broker's answers worth showing first, in plain words. */
 const ANSWERS: { mode: LabBrokerMode; label: string; what: string }[] = [
@@ -31,7 +31,7 @@ const ANSWERS: { mode: LabBrokerMode; label: string; what: string }[] = [
   {
     mode: 'null',
     label: 'RUM is switched off',
-    what: 'The answer says no RUM for this page. The library leaves RUM off; the app works as before.'
+    what: 'The answer says no RUM. The library leaves RUM off; the app works as before.'
   },
   {
     mode: 'flaky',
@@ -71,15 +71,15 @@ class AppRumCredentialsProvider implements UwtRumCredentialsProvider {
       <div class="lab-card">
         <h2>How RUM answers</h2>
         <p>
-          The lab's mock RUM answers this way from the next page load. This
-          load: {{ now() }}.
+          Pick how the lab's mock RUM answers: RUM starts again with it, and the
+          page stays as it is. Now: {{ now() }}.
         </p>
         <div class="lab-actions">
           @for (answer of answers; track answer.mode) {
             <cps-button
               [label]="answer.label"
               [type]="answer.mode === current() ? 'solid' : 'outlined'"
-              (clicked)="answerWith(answer.mode)" />
+              (clicked)="settings.set('rum.mode', answer.mode)" />
           }
         </div>
         <p>
@@ -106,32 +106,23 @@ export class RumFailsPage {
   protected readonly match = (event: UwtTelemetryObservedEvent) =>
     event.kind === 'scenario' || event.kind === 'bi';
 
-  private readonly wire = inject(LabWire);
-  private readonly startup = inject(LabRumCredentialsProvider).startup;
-  private readonly location = inject(DOCUMENT).location;
+  protected readonly settings = inject(LabSettings);
+  private readonly options = inject(LabRun).options;
+  /** How the mock broker answers. */
+  protected readonly current = computed(() => this.options().rum.mode);
 
-  /** How the broker answered this page load. */
-  protected readonly current = computed(() => this.startup()?.mode);
-
-  protected readonly now = computed(() => {
-    const mode = this.current();
-    return (
-      ANSWERS.find((answer) => answer.mode === mode)?.label ??
-      (mode ? `the broker's "${mode}" answer` : 'waiting for RUM')
-    );
-  });
-
-  protected readonly what = computed(
-    () => ANSWERS.find((answer) => answer.mode === this.current())?.what ?? ''
+  private readonly answer = computed(() =>
+    ANSWERS.find(({ mode }) => mode === this.current())
   );
+
+  protected readonly now = computed(
+    () => this.answer()?.label ?? `the broker's "${this.current()}" answer`
+  );
+
+  protected readonly what = computed(() => this.answer()?.what ?? '');
 
   private readonly scenarios = inject(UwtScenarioTelemetryService);
   private readonly bi = inject(UwtBITelemetryService);
-
-  protected async answerWith(mode: LabBrokerMode): Promise<void> {
-    await this.wire.setBrokerMode(mode);
-    this.location.reload();
-  }
 
   protected checkOut(): void {
     const checkout = this.scenarios.start({ name: 'checkout' });
