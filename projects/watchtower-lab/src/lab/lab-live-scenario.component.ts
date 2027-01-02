@@ -144,6 +144,9 @@ const given = (key: string, text: string) =>
                 label="Send an event as each step closes"
                 [value]="stepEvents()"
                 (valueChanged)="settings.set(stepEventsSetting, $event)" />
+              <lab-setting-link
+                [setting]="stepEventsSetting"
+                label="See it in Settings" />
             </div>
             @if (more()) {
               <div class="lab-live__fields lab-live__more">

@@ -16,12 +16,19 @@ import { CpsButtonComponent } from 'cps-ui-kit';
 import { LabLiveScenarioComponent } from '../../lab/lab-live-scenario.component';
 import { LabLiveScenario } from '../../lab/lab-live-scenario.service';
 import { LabResultsComponent } from '../../lab/lab-results.component';
+import { LabRun } from '../../lab/lab-run.service';
+import { LabSettingLinkComponent } from '../../lab/lab-setting-link.component';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 @Component({
   selector: 'lab-scenarios-page',
-  imports: [CpsButtonComponent, LabLiveScenarioComponent, LabResultsComponent],
+  imports: [
+    CpsButtonComponent,
+    LabLiveScenarioComponent,
+    LabResultsComponent,
+    LabSettingLinkComponent
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="lab-page lab-page--results">
@@ -29,6 +36,15 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
       <p>
         Run one step by step, or press a ready-made one. Each settled scenario's
         record appears in Results, as the sink receives it.
+      </p>
+      <p>
+        With no limit of its own, a scenario
+        {{
+          defaultMs() > 0
+            ? 'times out after ' + defaultMs() / 1000 + ' s.'
+            : 'never times out.'
+        }}
+        <lab-setting-link setting="scenarios.defaultTimeoutMs" />
       </p>
       <div class="lab-page__cards">
         <lab-live-scenario />
@@ -163,6 +179,11 @@ export class ScenariosPage {
   protected readonly live = inject(LabLiveScenario);
   protected readonly sofar = computed(() =>
     JSON.stringify(this.live.record(), null, 2)
+  );
+
+  private readonly run = inject(LabRun);
+  protected readonly defaultMs = computed(
+    () => this.run.config().scenarios.defaultTimeoutMs
   );
 
   /** The last result: the live scenario's, even if it ended on another page. */

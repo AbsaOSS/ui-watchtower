@@ -102,6 +102,13 @@ const LINKS: [string, Config, string, string][] = [
     'scenarios.enabled'
   ],
   ['wire', {}, 'Change (Answer /rum/init with', 'rum.mode'],
+  ['scenarios', {}, 'Change (Default timeout', 'scenarios.defaultTimeoutMs'],
+  [
+    'scenarios',
+    {},
+    'See it in Settings (Lifecycle step events',
+    'scenarios.emitLifecycleEvents'
+  ],
   ['scenarios', {}, 'Set up (debugScenario', 'debug.debugScenario'],
   [
     'scenarios',
@@ -356,6 +363,19 @@ test("the Event Inspector's page says how much it keeps and shows", async ({
   });
   await expect(main(page)).toContainText('the latest 10 events of each kind');
   await expect(main(page)).toContainText('longer than 1,000 characters');
+});
+
+test('Scenarios says when one times out in this run', async ({ page }) => {
+  await openLab(page, 'scenarios');
+  await expect(main(page)).toContainText(
+    'With no limit of its own, a scenario times out after 30 s.'
+  );
+  await openLab(page, 'scenarios', { scenarios: { defaultTimeoutMs: 1500 } });
+  await expect(main(page)).toContainText('a scenario times out after 1.5 s.');
+  await openLab(page, 'scenarios', { scenarios: { defaultTimeoutMs: 0 } });
+  await expect(main(page)).toContainText(
+    'With no limit of its own, a scenario never times out.'
+  );
 });
 
 test('past the step limit, a live scenario says which it is, and leads to it', async ({

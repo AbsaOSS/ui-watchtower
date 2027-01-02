@@ -219,10 +219,12 @@ Back and Forward move between pages, and never undo a setting.
 
 Pages lead to their settings too. Where one names a setting's value, it is
 this run's, with a link beside it to that setting: **Change** beside the
-Event Inspector's shortcut, the window for repeated BI events or a logger's
-level. Where a setting keeps something from working, the page says so, with a
-link such as **Turn on scenarios**; with the Event Inspector off, its button in
-the header is that link. Closing Settings goes back to the link that opened it.
+Event Inspector's shortcut, the default timeout of scenarios, the window for
+repeated BI events or a logger's level. A page's own switch for a setting has
+**See it in Settings**. Where a setting keeps something from working, the page
+says so, with a link such as **Turn on scenarios**; with the Event Inspector
+off, its button in the header is that link. Closing Settings goes back to the
+link that opened it.
 
 The header is the same in both areas. Its logo and name lead to Explore's
 **Home** page. While some settings differ from the lab's defaults, **Changed
