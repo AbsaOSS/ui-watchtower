@@ -18,6 +18,7 @@ import {
   UwtTelemetryEventTypes,
   UwtTelemetryMetadata
 } from '../../models/uwt-telemetry-common.models/uwt-telemetry-common.models';
+import { UwtTelemetryMonitor } from '../../engine/uwt-telemetry-monitor/uwt-telemetry-monitor';
 import { UwtTelemetrySink } from '../../sinks/uwt-telemetry/uwt-telemetry-abstract.sink/uwt-telemetry-abstract.sink';
 import {
   uwtDebugWrite,
@@ -69,6 +70,8 @@ export interface UwtScenarioDeps {
   report?: UwtReporter;
   /** Called once with the scenario's id when it reaches a terminal state. */
   onSettled: (scenarioId: string, record: UwtScenarioRecord) => void;
+  /** Told about every event right after it is handed to the sink. */
+  monitor?: UwtTelemetryMonitor;
   /** Telemetry is switched off: the scenario records, times and sends nothing. */
   inert?: boolean;
 }
@@ -85,7 +88,7 @@ const SETTLE_MARK = 'settle';
 const MAX_TIMEOUT_MS = 2_147_483_647;
 
 /**
- * A single in-flight user journey or feature execution.
+ * A single in-flight user task or feature execution.
  *
  * Each call to `start` returns a fresh instance, so scenarios can run
  * concurrently without interfering.
@@ -219,7 +222,7 @@ export class UwtScenario {
   /**
    * The scenario's unique identifier and correlation id — pass it to log
    * calls, BI events, and backend requests to
-   * reassemble a journey across frontend and backend telemetry.
+   * reassemble a scenario across frontend and backend telemetry.
    */
   get id(): string {
     return this._id;
@@ -304,7 +307,7 @@ export class UwtScenario {
   /**
    * Closes the open step as failed, leaving the scenario itself in progress.
    *
-   * Use when a step fails but the journey recovers — a retried request, an
+   * Use when a step fails but the scenario recovers — a retried request, an
    * optional resource that could not be loaded.
    *
    * @param error the thrown value
@@ -320,7 +323,7 @@ export class UwtScenario {
   /**
    * Merges attributes into the scenario record while it is still running.
    *
-   * Facts worth attaching to the whole journey — a row count, which strategy was
+   * Facts worth attaching to the whole scenario — a row count, which strategy was
    * chosen, whether a cache was warm — are usually learned partway through,
    * after `start` and before any outcome is known.
    *
@@ -897,10 +900,11 @@ export class UwtScenario {
 
   /**
    * Sends a payload to the sink, first logging that exact same object if
-   * `debugScenario` is on.
+   * `debugScenario` is on, then telling the monitor it was handed over.
    *
-   * The only place either happens, so console output and sink output can
-   * never drift apart: one object, one call site.
+   * The only place any of the three happens, so console output, sink output
+   * and what an observer sees can never drift apart: one object, one call
+   * site.
    *
    * @param emission the payload and which of the two events it is
    * @param summary a short human-readable prefix for the console line
@@ -918,6 +922,12 @@ export class UwtScenario {
       this.deps.report
     );
     this.deps.sink.record(eventType, emission.payload);
+    this.deps.monitor?.publish({
+      ...emission,
+      eventType,
+      destination: 'sink',
+      origin: { forwarded: false }
+    });
   }
 }
 

@@ -10,21 +10,21 @@ configuration, log backend and AWS credentials.
 
 ## 1. Goals
 
-- **Scenario health.** Measure whether a user journey (load customer data,
+- **Scenario health.** Measure whether a user's task (load customer data,
   open a report, submit a search, export data) succeeded, how long it took,
   and where the time went — so a regression shows up as a metric, not as a
   support ticket.
-- **Correlated diagnostics.** When a journey fails, make it possible to pull
+- **Correlated diagnostics.** When a scenario fails, make it possible to pull
   the frontend logs, the frontend telemetry and the backend logs for _that
   one run_, using a single identifier.
-- **Code-level diagnostics.** A scenario's status says a journey broke; logs
+- **Code-level diagnostics.** A scenario's status says it broke; logs
   say where in the code and why. Both carry the same `correlationId`, so
   together they read as one trail — from "what failed" to "what the code was
   doing when it did".
 - **Product signal.** Record feature adoption and interaction events without
   putting business vocabulary inside the telemetry infrastructure itself.
 - **Developer debugging.** Let any developer see exactly what telemetry is
-  produced, in any environment, with a LocalStorage flag —
+  produced, in any environment, with a LocalStorage flag or an in-app popup —
   no rebuild, no config change, no production switch.
 - **Reusability.** Ship as a library any Angular application can install and
   configure.
@@ -77,7 +77,7 @@ flowchart TD
 | ----------------------------- | ----------------------------------------------------------------------------------- |
 | `UwtLoggerService`            | Factory for named loggers, one per name, plus reading records back                  |
 | `UwtScenarioTelemetryService` | Creates scenarios; settles any still running at page unload                         |
-| `UwtScenario`                 | One independent journey — its steps, aggregates and outcome                         |
+| `UwtScenario`                 | One independent task — its steps, aggregates and outcome                            |
 | `UwtBITelemetryService`       | Discrete business/UX events, deduplicated within a short window                     |
 | `UwtTelemetrySink`            | Abstract destination for scenario and BI events                                     |
 | `UwtRumTelemetrySink`         | The AWS RUM adapter — lazy SDK load, credentials, a pre-init buffer, flushing       |
@@ -85,6 +85,7 @@ flowchart TD
 | `UwtNoopTelemetrySink`        | Explicit opt-out — everything runs, nothing ships                                   |
 | `UwtLogApiProvider`           | The seam where the application supplies its log store — send, query, optional flush |
 | `UwtRumCredentialsProvider`   | The seam where the application supplies its AWS details                             |
+| `UwtTelemetryMonitor`         | A read-only stream of everything handed to a destination                            |
 
 Everything is wired through Angular DI, so a destination can be swapped in
 production and stubbed in tests.
@@ -105,18 +106,21 @@ reporter. Framework-free applications compose the same three classes with
 
 ### Entry points
 
-Two, each pulling in only what it needs:
+Three, each pulling in only what it needs:
 
-| Entry point                          | Contains                             | Needs                           |
-| ------------------------------------ | ------------------------------------ | ------------------------------- |
-| `@absaoss-cps/ngx-ui-watchtower`     | Everything except the one below      | Angular                         |
-| `@absaoss-cps/ngx-ui-watchtower/rum` | `UwtRumTelemetrySink`, its providers | `aws-rum-web`, an optional peer |
+| Entry point                                      | Contains                                | Needs                                                                       |
+| ------------------------------------------------ | --------------------------------------- | --------------------------------------------------------------------------- |
+| `@absaoss-cps/ngx-ui-watchtower`                 | Everything except the two below         | Angular                                                                     |
+| `@absaoss-cps/ngx-ui-watchtower/rum`             | `UwtRumTelemetrySink`, its providers    | `aws-rum-web`, an optional peer                                             |
+| `@absaoss-cps/ngx-ui-watchtower/event-inspector` | The [Event Inspector](#event-inspector) | `cps-ui-kit` (with `@angular/forms`, `@angular/animations`), optional peers |
 
 A bundler resolves every static import in a module graph, and a dynamic
 `import()`'s specifier, whether or not that code path ever runs. Keeping the
 RUM sink and its `await import('aws-rum-web')` out of the main entry is what
 lets an app using only `'broadcast'`/`'noop'` build without `aws-rum-web`
-installed.
+installed. The Event Inspector is split out the same way: it is the only UI
+in the package, and nothing in the main entry — bundle or `.d.ts` —
+references cps-ui-kit.
 
 ### Public API
 
@@ -124,24 +128,34 @@ Everything each entry point exports, by role.
 
 **`@absaoss-cps/ngx-ui-watchtower`**
 
-| Role                        | Exports                                                                                                                                                                                                                                                                                                     |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Setup                       | `provideUwtTelemetry`, `withLogging`, `withScenarios`, `withBIEvents`, `withRedaction`, `UwtTelemetryFeature`, `provideUwtTelemetrySink`, `UwtTelemetryLocalSinkMode` (`'broadcast' \| 'noop'`), `provideUwtTelemetryBroadcastHost`, `provideUwtTelemetryDestination` + `UwtTelemetryDestinationOptions`    |
-| Configuration               | `UWT_TELEMETRY_IDENTITY` + `UwtTelemetryIdentity`; `UWT_LOG_CONFIG` + `UwtLogConfig`; `UWT_SCENARIO_TELEMETRY_CONFIG` + `UwtScenarioTelemetryConfig`; `UWT_BI_TELEMETRY_CONFIG` + `UwtBITelemetryConfig`; `UWT_REDACT_CONFIG`; `UWT_DEFAULT_TELEMETRY_CONFIG` (every default)                               |
-| Scenarios                   | `UwtScenarioTelemetryService`, `UwtScenario`, `traceScenario` + `UwtTraceScenarioOptions`; models `UwtScenarioOptions`, `UwtScenarioOutcome`, `UwtScenarioStepDetail`, `UwtScenarioRecord`, `UwtScenarioStep`, `UwtScenarioStepEvent`, `UwtScenarioAggregate`, `UwtScenarioStatus`, `UwtScenarioStepStatus` |
-| BI events                   | `UwtBITelemetryService`; `UwtBIEvent`, `UwtBIEventDetail` (`scenarioId`, `feature`)                                                                                                                                                                                                                         |
-| Logging                     | `UwtLoggerService`, `UwtLogger`; `UwtLogDetail`, `UwtLogRecord`, `UwtLogLevel`, `UWT_LOG_LEVEL_ORDER`; `UWT_LOG_API_PROVIDER`, `UwtLogApiProvider`, `UwtLogQuery`; `UwtNoopLogApiProvider`, `UwtBroadcastLogApiProvider`                                                                                    |
-| Name registries             | `UwtScenarioNames` / `UwtScenarioName`, `UwtScenarioSteps` / `UwtStepName`, `UwtBIEventNames` / `UwtBIEventName`, `UwtLoggerNames` / `UwtLoggerName`                                                                                                                                                        |
-| Sinks                       | `UwtTelemetrySink` (abstract), `UwtNoopTelemetrySink`, `UwtBroadcastTelemetrySink`, `UwtTelemetryBroadcastHost`, `UWT_BROADCAST_CHANNEL`, `UWT_DEFAULT_BROADCAST_CHANNEL` (`'ngx-ui-watchtower'`); `uwtClassifyTelemetryEvent` + `UwtTelemetrySinkEvent`, for a sink to tell what it received               |
-| Shared models               | `UwtTelemetryMetadata`, `UwtTelemetryError`, `UwtTelemetryAttribution`; event types `UWT_DEFAULT_EVENT_NAMESPACE`, `UWT_TELEMETRY_EVENT_TYPE`, `uwtEventTypes()`, `UwtTelemetryEventTypes`                                                                                                                  |
-| Redaction, for custom sinks | `uwtRedactMetadata`, `uwtNormalizeError`, `uwtScrubString`, `uwtRedactConfigFor`, `UwtRedactConfig`, `UWT_DEFAULT_REDACT_CONFIG`, `UwtPiiValuePattern`, `UWT_REDACTED` (`'[redacted]'`, the replacement value)                                                                                              |
-| Utilities                   | `uwtUuid()`, `uwtIsDebugEnabled(flag, name?)` + `UwtDebugFlag` (`'debugLogger' \| 'debugScenario' \| 'debugBI'`)                                                                                                                                                                                            |
+| Role                        | Exports                                                                                                                                                                                                                                                                                                                          |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Setup                       | `provideUwtTelemetry`, `withLogging`, `withScenarios`, `withBIEvents`, `withRedaction`, `withTelemetryEnabled`, `UwtTelemetryFeature`, `provideUwtTelemetrySink`, `UwtTelemetryLocalSinkMode` (`'broadcast' \| 'noop'`), `provideUwtTelemetryBroadcastHost`, `provideUwtTelemetryDestination` + `UwtTelemetryDestinationOptions` |
+| Configuration               | `UWT_TELEMETRY_IDENTITY` + `UwtTelemetryIdentity`; `UWT_TELEMETRY_ENABLED`; `UWT_LOG_CONFIG` + `UwtLogConfig`; `UWT_SCENARIO_TELEMETRY_CONFIG` + `UwtScenarioTelemetryConfig`; `UWT_BI_TELEMETRY_CONFIG` + `UwtBITelemetryConfig`; `UWT_REDACT_CONFIG`; `UWT_DEFAULT_TELEMETRY_CONFIG` (every default)                           |
+| Scenarios                   | `UwtScenarioTelemetryService`, `UwtScenario`, `traceScenario` + `UwtTraceScenarioOptions`; models `UwtScenarioOptions`, `UwtScenarioOutcome`, `UwtScenarioStepDetail`, `UwtScenarioRecord`, `UwtScenarioStep`, `UwtScenarioStepEvent`, `UwtScenarioAggregate`, `UwtScenarioStatus`, `UwtScenarioStepStatus`                      |
+| BI events                   | `UwtBITelemetryService`; `UwtBIEvent`, `UwtBIEventDetail` (`scenarioId`, `feature`)                                                                                                                                                                                                                                              |
+| Logging                     | `UwtLoggerService`, `UwtLogger`; `UwtLogDetail`, `UwtLogRecord`, `UwtLogLevel`, `UWT_LOG_LEVEL_ORDER`; `UWT_LOG_API_PROVIDER`, `UwtLogApiProvider`, `UwtLogQuery`; `UwtNoopLogApiProvider`, `UwtBroadcastLogApiProvider`                                                                                                         |
+| Name registries             | `UwtScenarioNames` / `UwtScenarioName`, `UwtScenarioSteps` / `UwtStepName`, `UwtBIEventNames` / `UwtBIEventName`, `UwtLoggerNames` / `UwtLoggerName`                                                                                                                                                                             |
+| Sinks                       | `UwtTelemetrySink` (abstract), `UwtNoopTelemetrySink`, `UwtBroadcastTelemetrySink`, `UwtTelemetryBroadcastHost`, `UWT_BROADCAST_CHANNEL`, `UWT_DEFAULT_BROADCAST_CHANNEL` (`'ngx-ui-watchtower'`); `uwtClassifyTelemetryEvent` + `UwtTelemetrySinkEvent`, for a sink to tell what it received                                    |
+| Shared models               | `UwtTelemetryMetadata`, `UwtTelemetryError`, `UwtTelemetryAttribution`; event types `UWT_DEFAULT_EVENT_NAMESPACE`, `UWT_TELEMETRY_EVENT_TYPE`, `uwtEventTypes()`, `UwtTelemetryEventTypes`                                                                                                                                       |
+| Monitor                     | `UwtTelemetryMonitor`; `UwtTelemetryObservedEvent`, `UwtTelemetryPublishInput`, `UwtTelemetryEventKind`, `UwtTelemetryDestination`, `UwtTelemetryEventOrigin`, `UwtJsonValue`, `UwtJsonObject`                                                                                                                                   |
+| Redaction, for custom sinks | `uwtRedactMetadata`, `uwtNormalizeError`, `uwtScrubString`, `uwtRedactConfigFor`, `UwtRedactConfig`, `UWT_DEFAULT_REDACT_CONFIG`, `UwtPiiValuePattern`, `UWT_REDACTED` (`'[redacted]'`, the replacement value)                                                                                                                   |
+| Utilities                   | `uwtUuid()`, `uwtIsDebugEnabled(flag, name?)` + `UwtDebugFlag` (`'debugLogger' \| 'debugScenario' \| 'debugBI'`), `uwtMarkSessionStart(sessionId, now?)`, for a sink that knows when its sessions start                                                                                                                          |
 
 **`@absaoss-cps/ngx-ui-watchtower/rum`:** `provideUwtTelemetryRumSink`, `UwtRumTelemetrySink`,
 `UWT_RUM_CREDENTIALS_PROVIDER`, `UwtRumCredentialsProvider`,
 `UwtRumBootstrap` (`{ config, credentials? }`), `UwtRumAppMonitorConfig`,
 `UwtRumCredentials` (`accessKeyId`, `secretAccessKey`, `sessionToken`,
 `expiration`).
+
+**`@absaoss-cps/ngx-ui-watchtower/event-inspector`:** `provideUwtEventInspector`,
+`UwtEventInspectorService`, `UWT_EVENT_INSPECTOR_CONFIG`,
+`UwtEventInspectorConfig`, `UWT_DEFAULT_INSPECTOR_CONFIG`,
+`UwtInspectorShortcut`, `UWT_DEFAULT_INSPECTOR_SHORTCUTS`,
+`UwtInspectorDock`, `UwtInspectorExport`, `UwtInspectorSectionId`,
+`UwtInspectorKindFilter`, and the filter types
+`UwtInspectorFilterState`, `UwtInspectorFieldFilter`,
+`UwtInspectorFilterOperator` — see §12, "Event Inspector".
 
 ### Destinations
 
@@ -193,8 +207,10 @@ redacted), deduplicate BI events, time anything, or guard the library's
 calls — every call the library makes into it, `init` included, is wrapped
 fail-open. The one exception is `setUserId`/`getUserId`, which the
 application calls on the sink directly; a destination should not throw
-there. Log lines are not part of it: they go to the application's
-own log backend through `UWT_LOG_API_PROVIDER`, whatever the destination.
+there. The telemetry monitor observes the hand-off, so the Event Inspector
+works with any destination. Log lines are not part of it: they go to the
+application's own log backend through `UWT_LOG_API_PROVIDER`, whatever the
+destination.
 
 A destination that releases something when the application is destroyed
 does it in a `DestroyRef.onDestroy` callback registered in its constructor,
@@ -210,6 +226,24 @@ providers: [
   { provide: UWT_LOG_API_PROVIDER, useExisting: MyLogBackend }
 ];
 ```
+
+### The telemetry monitor
+
+Every place that hands something to a destination — the scenario's emit,
+`track()`, the logger's delivery and its RUM mirror, and the broadcast host
+forwarding a fragment's events and logs — is the core's, and then publishes
+the same object to the monitor it was given, inside the same fail-open
+block. So nothing is sent twice, and a hand-off that throws is not shown. A
+fragment's event appears once in each popup: as its own in the fragment's,
+as forwarded in the shell's — there with the shell's session and user, as
+sent (see Identity across realms).
+
+The monitor is the core's `UwtTelemetryMonitor`, framework-free: listeners
+`subscribe()` to it, and a framework-free application passes one to
+`uwtCreateTelemetry`. This package's `UwtTelemetryMonitor` is an injectable
+subclass of it, which the services and the broadcast host are given, and
+adds `events$` — listening to the core only while subscribed, as
+`settled$` does.
 
 ### Packaging and internals
 
@@ -227,7 +261,7 @@ providers: [
   and name registries, the configuration types and defaults
   (`uwtResolveTelemetryConfig` completes every `with*` feature), redaction,
   `UwtScenario`, the `UwtTelemetrySink` and `UwtLogApiProvider` contracts and
-  their no-op implementations are the core's. This package keeps the
+  their no-op implementations, and the telemetry monitor are the core's. This package keeps the
   injection tokens, the services and providers, and the destinations that
   need Angular. `UwtTelemetrySink` is a plain abstract class in the core, not
   `@Injectable()`: Angular uses it as the destination's token as before, and
@@ -246,19 +280,52 @@ providers: [
   settings check — lives in `@absaoss-cps/ui-watchtower/rum`. This package's
   `/rum` keeps `UWT_RUM_CREDENTIALS_PROVIDER`, `provideUwtTelemetryRumSink()`
   and `UwtRumTelemetrySink`, an injectable subclass of the core's.
-- **The secondary entry keeps private copies of a few utilities.** ng-packagr
-  fixes each entry point's `rootDir` to its own `src`, so
-  `@absaoss-cps/ngx-ui-watchtower/rum` can't import the main entry's
-  internals by relative path and carries small copies of what it needs: its
-  Angular helpers and the reporter. A spec (`uwt-rum-internal.util.spec.ts`)
-  runs both copies against the same cases, and fails if their exports or
-  behaviour differ, so they can't drift apart.
+- **The secondary entries keep private copies of a few utilities.**
+  ng-packagr fixes each entry point's `rootDir` to its own `src`, so
+  `@absaoss-cps/ngx-ui-watchtower/rum` and
+  `@absaoss-cps/ngx-ui-watchtower/event-inspector` can't import the main
+  entry's internals by relative path and carry small copies of what they
+  need: `/rum` its Angular helpers and the reporter, `/event-inspector` the
+  fail-open wrappers and the dev-mode and browser checks. A spec
+  (`uwt-rum-internal.util.spec.ts`) runs `/rum`'s copies against the main
+  entry's, and fails if their exports or behaviour differ, so they can't
+  drift apart.
+- **cps-ui-kit comes from npm.** It is an optional peer of the package and a
+  dev dependency of the workspace, so the build and the unit tests resolve it
+  from `node_modules` and it is never compiled into the package. The
+  workspace uses cps-ui-kit 21, the lowest version the Event Inspector
+  supports, as it uses the lowest supported Angular. npm checks an optional
+  peer's range whenever it is installed, so an app on a cps-ui-kit older
+  than 21.33 can't install the package until it upgrades the kit — even
+  without the Inspector. That is a breaking change for such apps.
+- **`cps-slider` is staged here for cps-ui-kit.** The kit has no slider, so
+  the Transparency control is a `cps-slider` written to the kit's
+  conventions — inputs, `valueChanged`, forms support, colour variables —
+  in its own folder, `event-inspector/src/lib/cps-slider/`, depending only
+  on Angular and the kit's public API, so it can move into cps-ui-kit as
+  is.
+- **The separate window is drawn by the app.** The inspector renders into
+  the window's document from the app's own Angular application, with that
+  document as its `DOCUMENT` and its own cps-ui-kit notification and
+  announcer services, so tooltips, menus and messages appear in the window.
+  The app's stylesheets are copied in and kept in step, since Angular adds
+  a component's styles when it first renders. Its icon is the inspector's
+  own mark, an SVG taken from the logo it drew, as a library can't count on
+  serving a file. The window stays at `about:blank`, as the app draws it.
+  Reloading it gives it a new, empty document, which the app draws into again
+  (its page hiding counts as a close only if the window is gone a moment
+  later). One session holds the captured history from opening to closing, so
+  moving between docks — each a fresh view — loses nothing. A reload starts
+  over, as it does on any page: it is closing the inspector and opening it
+  again, in the same window. The captured history, filters and pause are
+  gone; the window's size and place, and the preferences, stay.
 - **What is published is tested as published.** `npm run smoke` installs
   both tarballs into consumers outside the workspace: a framework-free one
   with neither Angular nor `aws-rum-web` installed, and an Angular
   application, prerendered as a fragment without `aws-rum-web` — which then
-  holds no RUM code — and as a shell with `/rum`, whose RUM client is a chunk
-  loaded on demand.
+  holds no RUM code — as a shell with `/rum`, whose RUM client is a chunk
+  loaded on demand, and with the Event Inspector, its service created while
+  prerendering.
 - **Each package has its own version.** A change to this package releases
   only this package. A core release also releases this package as a patch:
   Release Please's `node-workspace` plugin moves its dependency on the core
@@ -475,9 +542,9 @@ interface UwtScenarioAggregate {
   say _when_ it happened. `elapsed` counts from the host page load, so events
   from one page can be lined up against each other; it restarts on every
   reload. `sessionElapsed` counts from the start of the RUM session, which
-  survives a reload (`allowCookies` is on by default), so a journey can be
-  placed in the user's whole session. `endTime` is not a second duration —
-  it is `startTime + delta`, there to place a journey on the wall clock.
+  survives a reload (`allowCookies` is on by default), so a scenario can
+  be placed in the user's whole session. `endTime` is not a second duration —
+  it is `startTime + delta`, there to place a scenario on the wall clock.
 - **`sessionElapsed` is measured by the library.** The RUM client keeps no
   session start time, but records a `session_start` event each time it
   starts a session — on the first page load, after 30 minutes without an
@@ -597,7 +664,7 @@ single-type design avoids.
 
 ## 5. Lifecycle
 
-A scenario is one user journey — load customer data, open a report, submit a
+A scenario is one task a user does — load customer data, open a report, submit a
 search. Any number can run at once, and each is fully independent.
 
 ```mermaid
@@ -620,8 +687,8 @@ rate useless for alerting:
 
 | Status       | Meaning                                                                               | Response                                     |
 | ------------ | ------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `success`    | The journey reached its goal                                                          | —                                            |
-| `failure`    | A defect — the journey broke                                                          | Investigate; page someone if the rate spikes |
+| `success`    | The task reached its goal                                                             | —                                            |
+| `failure`    | A defect — the task broke                                                             | Investigate; page someone if the rate spikes |
 | `abandoned`  | It stopped mattering: the user navigated away, or the page unloaded                   | Engagement signal, not a defect              |
 | `incomplete` | An expected path that missed the goal — no results, a guard declined, a flag rerouted | Product signal, not an engineering one       |
 | `timeout`    | It never settled within its deadline                                                  | Engagement signal, distinct from an abandon  |
@@ -668,7 +735,7 @@ if (!rows.length) {
 
 In application code, call `complete()` / `fail()` / `cancel()` /
 `incomplete()` directly. Naming the outcome at the call site is what lets
-someone find every place a journey can fail by searching for `.fail(`.
+someone find every place a scenario can fail by searching for `.fail(`.
 
 `settle()` exists for adapters — places where the outcome genuinely arrives
 as data:
@@ -681,7 +748,7 @@ const outcomeFor: Record<JobState, UwtScenarioStatus> = {
 };
 
 jobUpdates.subscribe((update) =>
-  this.scenarios.get(update.id)?.settle(outcomeFor[update.state])
+  this.scenarios.find(update.id)?.settle(outcomeFor[update.state])
 );
 ```
 
@@ -690,7 +757,7 @@ all along — use the named method instead.
 
 ### RxJS streams and `traceScenario`
 
-For Observable-driven journeys, the pipeable `traceScenario` operator
+For Observable-driven scenarios, the pipeable `traceScenario` operator
 completes or fails the scenario based on how the stream ends. If it is torn
 down some other way first — a superseding `switchMap`, `takeUntilDestroyed()`,
 a manual unsubscribe — what it records depends on whether a value got
@@ -750,7 +817,7 @@ that already completed or failed (`tap`'s own `unsubscribe` hook fires after
 every teardown, settled or not).
 
 For a multi-value stream — polling, progress, a websocket — stopping after a
-value usually means the user gave up, not that the journey succeeded. Opt
+value usually means the user gave up, not that the task succeeded. Opt
 back into cancelling with `valueThenTeardown: 'cancel'`:
 
 ```ts
@@ -766,7 +833,7 @@ this.api
 ### Measuring what the user waited for
 
 `complete()` stops the clock the moment the JavaScript finishes. For a
-journey that ends in a render, the user is often still looking at the old
+scenario that ends in a render, the user is often still looking at the old
 screen at that moment.
 
 The library does not settle scenarios on paint: how long to wait, and what to
@@ -803,7 +870,7 @@ machinery than the convenience is worth.
 
 ### Backdating
 
-A journey usually starts before the code measuring it runs. Record the real
+A task usually starts before the code measuring it runs. Record the real
 starting point, in epoch milliseconds, and pass it as `startedAt`:
 
 ```ts
@@ -925,23 +992,29 @@ against documentation.
 | Performance measurements                | ✅ via built-in `performance` telemetry + Web Vitals plugin                                                                                                       | `WebVitalsPlugin`, `NavigationPlugin`, `ResourcePlugin`      |
 | Flushing / buffering                    | ✅ `dispatch()`, `dispatchBeacon()`; `dispatchInterval` 5s, `batchLimit` 100 by default, both configurable via `UwtRumAppMonitorConfig`                           | `Orchestration.js` defaults                                  |
 | Custom **metrics**                      | ❌ **not an SDK concept.** Emit events; define CloudWatch RUM _extended metrics_ server-side                                                                      |
-| Correlation identifiers                 | ⚠️ **no built-in scenario correlation.** X-Ray trace ids exist for HTTP; journey correlation is ours to design                                                    |
+| Correlation identifiers                 | ⚠️ **no built-in scenario correlation.** X-Ray trace ids exist for HTTP; correlating scenarios is ours to design                                                  |
 | Reading telemetry back from the browser | ❌ no export/read API                                                                                                                                             |
 | Offline behaviour                       | ⚠️ events sit in the in-memory cache (`eventCacheSize` 1000 by default, configurable) and are lost on tab close; there is no persistent queue                     |
 | Web Worker execution                    | ❌ **not possible** — `SessionManager` reads `window.location.hostname`, `document.cookie` and `navigator.cookieEnabled`, none of which exist in a worker context |
 
 ### Which signals come from where
 
-| Layer                  | Answers                                                                  | Source                                                                   |
-| ---------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| **RUM built-in**       | Is the app fast? Is it erroring? Who uses it?                            | Page views, navigation timing, Web Vitals, JS and HTTP errors, resources |
-| **Scenario telemetry** | Does _this journey_ work, how long does it take, where does the time go? | `{ns}.scenario`                                                          |
-| **BI telemetry**       | Is the feature used, by how many people, in what order?                  | `{ns}.bi`                                                                |
-| **Application logs**   | What exactly happened during this one run?                               | `UwtLoggerService` → your `UwtLogApiProvider`                            |
+| Layer                  | Answers                                                               | Source                                                                   |
+| ---------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| **RUM built-in**       | Is the app fast? Is it erroring? Who uses it?                         | Page views, navigation timing, Web Vitals, JS and HTTP errors, resources |
+| **Scenario telemetry** | Does _this task_ work, how long does it take, where does the time go? | `{ns}.scenario`                                                          |
+| **BI telemetry**       | Is the feature used, by how many people, in what order?               | `{ns}.bi`                                                                |
+| **Application logs**   | What exactly happened during this one run?                            | `UwtLoggerService` → your `UwtLogApiProvider`                            |
 
 The custom layers duplicate nothing built in: the library records no page
 views, does not re-capture unhandled errors, and collects no browser or
 device attributes.
+
+The sink never edits the app's RUM config. `recordError` and
+`mirrorErrorsToRum` go through RUM's error plugin, which RUM rejects when
+`'errors'` isn't in `telemetries` (or its plugin in `eventPluginsToLoad`). The
+sink then prints one console warning, in every environment, and mirrors no
+errors; the app adds `'errors'` or sets `mirrorErrorsToRum: false`.
 
 ### From events to metrics
 
@@ -967,17 +1040,17 @@ and the error-category distribution by `statusCode` and `error.name`. Keeping
 the statuses apart is what makes the failure rate usable for alerting.
 
 **Latency:** total duration (`delta`), with P50–P99 computed AWS-side. A
-journey that settles on an observed paint measures what the user waited for;
+scenario that settles on an observed paint measures what the user waited for;
 mark such scenarios in their `metadata` to separate them.
 
-**Within-journey latency is payload, not a metric.** `steps[].stepDelta`,
+**Latency within a scenario is payload, not a metric.** `steps[].stepDelta`,
 `aggregates[].elapsed` and `callCount` answer "where did the time go" in a
 Logs Insights query, but can't drive a metric while scenarios are packed — a
 metric takes one value per event, and a step array holds many. For
 step-level metrics, either turn on `emitLifecycleEvents` and pay the budget,
 or keep packed emission and treat step timings as a troubleshooting tool.
-`previousStep` (where journeys stop) and `exceededStepsLimit` (a truncated
-step list, not a short journey) answer the two most common step questions
+`previousStep` (where scenarios stop) and `exceededStepsLimit` (a truncated
+step list, not a short scenario) answer the two most common step questions
 without unpacking anything.
 
 **Usage:** scenario counts by `status` over time, unique users (RUM's own
@@ -1020,11 +1093,11 @@ user (userId)
 
 | Identifier      | Origin                                                            | Purpose                                                |
 | --------------- | ----------------------------------------------------------------- | ------------------------------------------------------ |
-| `userId`        | The application, via `UwtTelemetrySink.setUserId`                 | Unique users; cross-session journeys                   |
+| `userId`        | The application, via `UwtTelemetrySink.setUserId`                 | Unique users; one user across sessions                 |
 | _sign-out_      | `setUserId(undefined)` → `startSession({ userId: <fresh uuid> })` | Stops attributing later events to whoever just left    |
 | `sessionId`     | The RUM client, or the shell in a fragment                        | Joins logs to the RUM stream — never minted separately |
 | `scenarioId`    | Generated per scenario                                            | The join key across telemetry, logs and the backend    |
-| `correlationId` | A log field, normally set to a `scenarioId`                       | Ties log lines to a journey                            |
+| `correlationId` | A log field, normally set to a `scenarioId`                       | Ties log lines to a scenario                           |
 
 There is no separate context service holding its own copy of `userId` — a
 second place for the same value to live would only ever drift out of sync
@@ -1160,8 +1233,11 @@ for the session, `cwr_u` for the user id), the library keeps one
 `localStorage` entry, `ngx-ui-watchtower.sessionStarts`: up to five RUM
 session ids, each with the time it started, for `sessionElapsed`. It is
 written only while the RUM client's cookies are on, and an id stays until
-five newer sessions have replaced it. Debug flags are read from
-`localStorage`, never written.
+five newer sessions have replaced it. The Event Inspector adds one more,
+`ngx-ui-watchtower.eventInspector`, once someone moves, resizes or fades it:
+its dock, the dialog's transparency, each pane's size, and the separate
+window's size and position. Debug flags are read from `localStorage`, never
+written.
 
 ### Scanning values for personal data
 
@@ -1306,7 +1382,7 @@ parameters put back as `:name` — a route declared with `matcher` has no
 can't enforce that, so it is documented on the field.
 
 It survives — unlike a BI `route` — because it is captured at `start()`, and
-is therefore genuinely different information: where the journey began,
+is therefore genuinely different information: where the scenario began,
 versus where the page id says it ended.
 
 **What the library cannot fix:** the RUM client still captures the full
@@ -1360,6 +1436,28 @@ returns. The frontend's AWS credentials stay scoped to writing RUM events.
 Reading through AWS also answers the wrong question: by the time a record is
 in CloudWatch it is minutes old and mixed in with everyone else's, which is
 rarely what someone asking for "the logs" actually wants.
+
+### The Event Inspector
+
+The popup shows exactly what is sent, after redaction — including session
+and user ids — and redacts nothing further, since a popup that hid fields
+would misreport what leaves the browser. That is acceptable in every
+environment because it exposes nothing new: the data is the current user's
+own, already in their browser and visible in the network panel. It stores
+nothing, sends nothing and grants no remote access.
+
+What it shows, and what it doesn't, is said by an info icon by the title in
+every dock, not text on the page: a tooltip, which `cps-info-circle` places
+only where it fits, so it is given a width of its own. A dialog's header is
+cps-dialog's, whose own `headerInfoTooltip` can't take one, so the inspector
+moves its icon into the header's info slot, as it does its mark.
+
+Avoid sharing your screen while it is open, and treat downloads as you would
+any file with ids in it; filenames carry only the application name, the
+kind exported and a timestamp
+(`ngx-ui-watchtower-events-<application>-<kind>-<yyyyMMdd-HHmmss>.json`,
+the kind being `all`, `bi`, `scenario` or `logging`). The shortcut prevents accidental opening; it is not access
+control — use `enabled` for that, or leave the provider out.
 
 ---
 
@@ -1620,8 +1718,8 @@ provideUwtTelemetry(
 ### User Timings
 
 Set `userTimings: true` — or just turn on the `debugScenario` flag — and every
-scenario and step is mirrored to `performance.mark`/`measure`. That puts the
-journey on the **Performance → Timings** track, next to paint, layout and
+scenario and step is mirrored to `performance.mark`/`measure`. That puts each
+scenario on the **Performance → Timings** track, next to paint, layout and
 network: where you find out _why_ a step was slow, which aggregate numbers in
 CloudWatch cannot tell you. It is off by default because nothing reads these
 entries in production; the flag overrides that because a developer
@@ -1629,7 +1727,7 @@ investigating a deployed build cannot change its config.
 
 Entries are named `<application>:<scenario>:<boundary>:<scenarioId>`. The
 prefix is your application's name, not this library's: filtering the track
-by it shows just your journeys, and on a composed page it keeps one
+by it shows just your scenarios, and on a composed page it keeps one
 fragment's entries apart from another's.
 
 Marks are cleared when a scenario settles. A scenario with no timeout
@@ -1690,7 +1788,11 @@ convention, for an application that wants the pre-fallback behavior back.
   passes `NgZone.runOutsideAngular`.
 - **Bounded.** A 100-item buffer keeps events, page views and errors recorded
   before the RUM client is ready, then replays them; it never grows past
-  that if initialization never completes.
+  that if initialization never completes. The telemetry monitor costs one
+  check per event while nobody watches; the popup keeps at most 500 events
+  of each kind, updates the screen at most every 250 ms, and releases
+  everything when it closes. Only `captureBeforeOpen` watches from startup,
+  keeping at most as many events as the popup would.
 
 The report is itself wrapped in a try/catch — a reporter that throws, or an
 application that has patched or otherwise broken `console.error`, cannot
@@ -1725,6 +1827,8 @@ How an application uses the library, end to end.
 npm install @absaoss-cps/ngx-ui-watchtower
 # optional, only if you use the AWS RUM sink
 npm install aws-rum-web
+# optional, only if you use the Event Inspector
+npm install cps-ui-kit
 ```
 
 ### Setup
@@ -1775,7 +1879,7 @@ providers: [
 ];
 ```
 
-### Recording a journey
+### Recording a scenario
 
 ```ts
 const scenario = this.scenarioTelemetry.start({
@@ -1854,7 +1958,7 @@ biTelemetry.track('export_clicked', {
   source: 'customer-table'
 });
 
-// optionally correlated to a journey
+// optionally correlated to a scenario
 biTelemetry.track(
   'export_clicked',
   { exportType: 'csv' },
@@ -1891,7 +1995,7 @@ class CheckoutService {
 }
 ```
 
-`correlationId` is how a log line joins the rest of a journey's telemetry —
+`correlationId` is how a log line joins the rest of a scenario's telemetry —
 pass `scenario.id`, and the same id reaches
 [`query({ correlationId })`](#reading-logs-back) later. Scenarios and logging
 stay independent: a scenario never logs anything itself, and either works
@@ -1925,7 +2029,9 @@ export class MyLogBackend implements UwtLogApiProvider {
       body: JSON.stringify(record),
       // Survives page unload. Only while the page is hidden (it may be
       // closing): browsers reject keepalive requests once all in flight
-      // exceed 64 KiB, so a burst of records would be lost.
+      // exceed 64 KiB, so a burst of records would be lost. Safari still says
+      // `visible` while a reloading page hides, so a record written then can
+      // be lost there; batching, below, sends those from flush().
       keepalive: document.visibilityState === 'hidden'
     }).catch(() => undefined);
   }
@@ -1988,7 +2094,11 @@ export class MyLogBackend implements UwtLogApiProvider {
 The one moment you cannot catch from inside a provider is the tab closing.
 Implement the optional `flush()`, and the library calls it on `pagehide`, on
 `visibilitychange` going hidden (mobile browsers routinely kill a
-backgrounded tab without `pagehide`) and on teardown.
+backgrounded tab without `pagehide`) and on teardown. Send from it with a
+beacon or `keepalive` every time, as above, rather than only when
+`document.visibilityState` is `'hidden'`: Safari still says `visible` while a
+page that is reloading or navigating away hides, and cancels a plain request
+then.
 
 #### Sending loggers to different destinations
 
@@ -2019,7 +2129,7 @@ single-queue example above. Splitting streams does not change that pattern.
 ### Reading logs back
 
 ```ts
-class JourneyService {
+class DiagnosticsService {
   private readonly loggerService = inject(UwtLoggerService);
 
   linesOf(scenario: UwtScenario): Promise<UwtLogRecord[]> {
@@ -2028,7 +2138,7 @@ class JourneyService {
 }
 ```
 
-`query` is on the service rather than on a logger, deliberately: one journey
+`query` is on the service rather than on a logger, deliberately: one scenario
 usually spans several loggers, so filtering by `correlationId` has to reach
 across all of them. Filter by `correlationId`, `logger`, `minLevel`, a time
 range, or `limit`.
@@ -2078,6 +2188,335 @@ structural: the one method that sends a scenario event is the only one that
 writes to the console, so starting a scenario, opening a step or calling a
 method after settlement — none of which sends anything — print nothing. To
 see each step, turn on `emitLifecycleEvents`, which makes steps real events.
+
+### Event Inspector
+
+An in-app window showing, live, every BI event, scenario event and log
+record your app hands to its telemetry destinations — no DevTools, no
+backend access:
+
+```ts
+import { provideUwtEventInspector } from '@absaoss-cps/ngx-ui-watchtower/event-inspector';
+
+providers: [
+  provideUwtTelemetry({ application: 'my-app', environment, version }),
+  provideUwtEventInspector()
+];
+```
+
+It is built from cps-ui-kit — 21.33 or later on Angular 21, or 22 — so the
+app needs cps-ui-kit set up as for any cps-ui-kit dialog (styles, icons,
+animations). It supports the light theme
+only, for now: cps-dialog, which frames it, is light-only, and the kit's
+dark theme is not yet complete for the components inside it.
+
+#### Opening it
+
+**Shift + E + I** on every platform — hold Shift, press E, then I — for
+Event Inspector. No browser binds it. Keys are matched by physical position
+(`KeyboardEvent.code`): the keys where E and I sit on a QWERTY keyboard —
+the same on AZERTY and QWERTZ, elsewhere on Dvorak or Colemak. Shift must be
+the only modifier, and held-down repeats are ignored.
+
+It types text, so it is ignored in a text field — typing a capital "EI"
+there never opens it, even in a shadow root; press it with focus outside the
+field. Screen readers
+in browse mode keep letter keys for their own navigation; there, open it
+from a button that calls `open()`.
+
+It opens where it was last — a dialog the first time — and never blocks the
+app, so you can watch events arrive. Focus goes to the inspector itself,
+not its search field, which is a Tab away, so the shortcut closes it next.
+With it open, the shortcut brings focus back to it from the app, and closes
+it when focus is already inside, outside a text field.
+
+#### Where it opens
+
+The **Dock** buttons at its top right move it, like Chrome DevTools' dock
+side, and the choice is remembered in this browser:
+
+| Dock                | What you get                                                                                                                                                                                                                                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dialog (default)    | A non-modal dialog on the right, half the screen wide, between 40rem (or nearly all of a small screen) and 64rem. Draggable, resizable and maximizable, with a Transparency slider. Escape inside it, its header included, closes it and marks the key handled, so cps-ui-kit's notifications stay open; elsewhere, Escape stays the app's. |
+| Separate window     | Its own browser window, which it fills: 1200×800 the first time, then wherever it was last. Closing the window closes the inspector, and so does reloading the app; reloading the window draws it again, with what it had captured.                                                                                                         |
+| Left, right, bottom | A pane beside or below the app, which moves aside to make room. Drag its inner edge, or focus it and use the arrow keys, to resize it between 17.5rem (12rem at the bottom) and 80% of the screen; each side remembers its size.                                                                                                            |
+
+Moving it keeps everything captured, the filters and the pause; pages and
+expanded rows start afresh.
+
+A screen narrower than 640px has no room for a pane: the Dock buttons offer
+only the dialog and the window, and a pane remembered from a wider screen
+opens as a dialog there.
+
+Where the inspector is narrower than 34rem — a pane or a dialog made narrow, or
+a dialog on a phone — the five Dock buttons would take a row of their own, so
+one button shows the current dock and opens a menu of them all, each named. A
+pane opens at 36rem and keeps the buttons. The separate window always keeps
+them: a menu there would open against the app's window.
+
+Where the timeline has 24rem or less, the table drops its Kind column, and the
+buttons that choose the kind stand in two rows.
+
+The dialog can be made as small as 20rem by 25rem: its header still fits on one
+line there, and at the width it opens with, the newest events still show. On a
+small screen it stops at 96% of the width and 88% of the height instead.
+
+A list opened from the inspector — the filter's field and condition, Export —
+closes when the page scrolls. The inspector is fixed, so the page scrolls under
+it, while cps-ui-kit puts an open list in the page, where it would scroll away
+from its field. The kit closes a list when a scrolling parent of its field
+scrolls, and every dock has one — the body, or the dialog's content — so the
+inspector passes the page's scroll on to it, and the kit does the rest. Only
+elements of the inspector hear it, never the app's.
+
+Spacing follows one scale, set as custom properties on the inspector host:
+`--uwt-inspector-space-s` (8px) inside a cluster of controls,
+`--uwt-inspector-space-m` (12px) between controls and between their rows,
+`--uwt-inspector-space-l` (24px) between groups, and `--uwt-inspector-pad`
+(20px) from the edge of a pane. What belongs together sits closer than what
+doesn't. They are internal, not part of the API. Buttons beside an input are
+as tall as it, so a row reads as one line.
+
+Wheeling over the inspector doesn't scroll the app under it. The body and the
+dialog's content use `overscroll-behavior: contain`; and because a part with
+nothing to scroll, like the header, still passes the wheel on in some browsers
+(WebKit), the inspector also keeps a wheel from the page unless a part under
+the pointer can scroll that way. Pinch zoom is left alone.
+
+A pane makes room by padding the page's `body` on its side, so content in
+the normal flow moves aside. A page can't shrink the browser's viewport —
+only the browser can, as DevTools does — so whatever is laid out against the
+window stays where it is: `position: fixed` headers and buttons, `100vw`
+widths and `100vh` heights reach under the pane, and media queries still see
+the whole window.
+
+For those, the pane publishes its size on `<html>` while it is open, in
+pixels: `--uwt-inspector-inset-left`, `--uwt-inspector-inset-right` or
+`--uwt-inspector-inset-bottom`, and leaves the others unset. An app opts in
+where it needs to; the `0px` fallback keeps everything as it was with no pane
+open:
+
+```css
+.app-header {
+  left: var(--uwt-inspector-inset-left, 0px);
+  right: var(--uwt-inspector-inset-right, 0px);
+}
+.help-button {
+  right: calc(1.5rem + var(--uwt-inspector-inset-right, 0px));
+  bottom: calc(1.5rem + var(--uwt-inspector-inset-bottom, 0px));
+}
+.app-shell {
+  height: calc(100vh - var(--uwt-inspector-inset-bottom, 0px));
+}
+```
+
+The separate window has to open from a click or key press — the shortcut and
+the Dock buttons both are — or the browser blocks it. The inspector then
+opens as a dialog, and the console says why.
+
+It works in every environment. To change the keys, turn the shortcut off, or
+limit who can open it:
+
+```ts
+provideUwtEventInspector({
+  // Your own combination — replaces the defaults.
+  shortcuts: [
+    {
+      code: 'KeyD',
+      ctrl: true,
+      alt: true,
+      shift: true
+    }
+  ],
+
+  // Or no keyboard at all, opening it from your own UI instead:
+  // shortcuts: [],   then   inject(UwtEventInspectorService).open();
+
+  // Read once at startup.
+  enabled: () => inject(AuthService).isSupportStaff()
+});
+```
+
+#### What it shows
+
+One timeline of everything sent from the moment the popup opens — or from
+the app's start, with `captureBeforeOpen` — newest first: BI events, scenarios and their steps, and log records with the errors
+they mirror to RUM. Each row shows the time, the kind, a name and the
+details — a BI event's first metadata, a scenario's status, duration and
+steps, a log's level and message — with a status or level coloured as well
+as written. With room to spare, it adds the event type and the scenario or
+correlation id. A new row is tinted for a moment, and screen readers hear
+that it is new. The table always fits the popup: a long value ends in an
+ellipsis, and hovering shows it in full. Expand a row for the full payload
+as JSON; its **Copy event** puts that one payload on the clipboard.
+
+An open row offers to **Filter by** its key values: a BI event's name and
+feature, a scenario's or step's name and status, a log's logger and level.
+**Same scenario**, on a scenario, a step or a BI event sent within one,
+shows the whole group: that scenario's steps, record, BI events and logs,
+and the scenarios it is the parent of. On a log it reads **Same correlation
+id**. It searches every kind for the id, in place of the filters set before.
+With `emitLifecycleEvents` on, the steps are there while the scenario still
+runs. An error mirrored to RUM links to the log event it came from, and the log
+event back to it. Following a link turns to that event's page, opens it and
+moves focus to its payload, clearing the search and filters first if they
+hide it.
+
+It shows 25 rows a page, with a pager once there is more than one. On a
+later page, a notice counts the new events at the top, with **Go to
+newest**.
+
+The tools above the table:
+
+- **All, BI, Scenarios, Logs** shows every kind or one, each with how many
+  of its events match the search and filters.
+- **Export** saves the kind shown as JSON: **Download JSON** as a file, or
+  **Copy JSON** to the clipboard, for when a browser blocks downloads. It
+  holds every event captured of that kind, oldest first, whatever the search
+  and filters, which are recorded in the file. Each event keeps its
+  `sequence` and `capturedAt`, so exports of different kinds can be
+  interleaved again.
+- **Search** matches any field's value or name, in every kind. **Add
+  filter** compares one field — `metadata.theme`, `status`, or
+  `steps[].name` for any item of a list — chosen by name, such as "Event
+  name", with its path below, which finds it too. The fields offered come
+  from the events of the kind shown. It closes once the filter is added,
+  and **How filters work**, beside it, explains them with examples.
+
+Two controls at the top apply to everything, because they are about
+capturing rather than viewing:
+
+- **Pause live updates** freezes the view while you read; events are still
+  captured. The status line then says when you paused as well as when
+  capturing began: "Paused at 22:08:41 · capturing since 22:08:10".
+- **Clear** empties the history; capturing continues.
+
+**Clear**, **Export** and **Add filter** stand one under another at the right
+edge, in every dock. Where the inspector is too narrow for Add filter to fit
+beside the search box, each follows what is before it, from the left. In a
+separate window, Export's menu opens to the left of it when it is at the right:
+the kit measures the app's window, so below the button it would run off the
+edge.
+
+As a dialog, it also has **Transparency**, which lets the app show through,
+so you can watch the page and its events together. Text fades with it, so it
+goes up to 30%, and a higher value remembered from an older version is
+brought down to that. A maximized dialog covers the app, so it is opaque and
+hides the slider. The setting is remembered in this browser. Panes and the
+window don't cover the app, so they have none.
+
+Each kind keeps its latest 500 events (`maxEventsPerSection`), so a burst
+of one never pushes out another; the status line counts the oldest dropped.
+History is discarded when the popup closes.
+
+To see what happened before it opened, set `captureBeforeOpen`: from the
+app's start, it keeps up to that many events of each kind, which the popup
+shows on opening, with "capturing since" the start. They keep coming while
+the popup is closed; **Clear** empties them too. The cost is a copy of every
+event handed over, from startup, popup open or not — why it is off by
+default. They last as long as the page: after a sign-out without a reload,
+they still hold the previous user's events, so where people share a
+signed-in browser, reload on sign-out or leave it off.
+
+Under forced colours, such as Windows' contrast themes, the current dock,
+the kind shown, the Pause switch and solid buttons keep the marks that show
+their state, in the system's colours.
+
+What it does **not** show:
+
+- Anything before the popup opened, unless `captureBeforeOpen` kept it.
+- RUM's own automatic events — page views, web vitals, HTTP and JS errors —
+  which never pass through this library.
+- Whether the server accepted an event. It shows what was handed to the sink
+  or log provider; RUM can still drop events, for example when it samples a
+  session out or reaches its event limit.
+
+In a composed page, the shell's popup also shows what its fragments send — BI
+and scenario events and log records alike, since the shell delivers them —
+each marked with `↪` and the fragment's name.
+
+#### Configuration
+
+| Option                  | Default                           | Meaning                                                                                                                                    |
+| ----------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `enabled`               | `true`                            | `false`, or a function read once at startup, turns the popup off — shortcut and `open()` alike                                             |
+| `shortcuts`             | `UWT_DEFAULT_INSPECTOR_SHORTCUTS` | Replaces the defaults; `[]` disables the keyboard                                                                                          |
+| `maxEventsPerSection`   | `500`                             | Events kept of each kind — BI, scenarios, logs; the oldest are dropped, and the status line counts them                                    |
+| `maxPayloadCharsInView` | `262144` (256 × 1024)             | A payload whose JSON is longer is shown truncated to its first `maxPayloadCharsInView` characters, at most 65,536; downloads stay complete |
+| `captureBeforeOpen`     | `0`                               | Events of each kind kept from the app's start, for the popup to show on opening; at most `maxEventsPerSection`, and copied from startup    |
+
+An option left `undefined` keeps its default, as does a count that isn't a
+usable number — negative, `NaN`, or `0` for `maxEventsPerSection`; a fraction
+is rounded down. A config read from the environment can't stop the app.
+
+Characters here are UTF-16 code units (JavaScript's `length`), not bytes: the
+limit protects rendering, which costs by the length of the text. A cut never
+splits a surrogate pair.
+
+A shortcut is a `UwtInspectorShortcut` — `{ code, after?, ctrl?, alt?,
+shift?, meta? }`, where `code` is a `KeyboardEvent.code` such as
+`'Digit8'` or `'KeyD'`, and an omitted modifier must be up. `after` is a key
+pressed just before `code` with the modifiers still held: the default is
+`{ code: 'KeyI', after: 'KeyE', shift: true }`. Without `ctrl` or `meta`, a
+key that types a character doesn't count in a text field; one that types
+nothing, such as `F9`, still does. AltGr, which many
+European Windows layouts report as Ctrl+Alt, never matches. Spread
+`UWT_DEFAULT_INSPECTOR_SHORTCUTS` to add one rather than replace them.
+
+`UwtEventInspectorService` opens it from code: `open()`, `close()`,
+`toggle()`, `setDock(dock)` — a `UwtInspectorDock`: `'dialog'`, `'window'`,
+`'left'`, `'right'` or `'bottom'` — an `isOpen` signal, and a `dock` signal
+for where it is shown, `undefined` while closed. `setDock` opens it there if
+it is closed, and remembers the choice like the Dock buttons; asked for the
+dock it is already in, it just focuses it. `dock` can differ from the dock
+asked for: a blocked window, or a pane on a narrow screen, shows as a
+dialog.
+
+An export is a `UwtInspectorExport`:
+
+```ts
+interface UwtInspectorExport {
+  format: 'ngx-ui-watchtower-event-inspector';
+  formatVersion: 2;
+  section: 'all' | 'bi' | 'scenario' | 'logging'; // the kind shown
+  exportedAt: string;
+  capture: { startedAt: string; endedAt: string; paused: boolean };
+  app: {
+    application: string;
+    environment: string;
+    version: string;
+    eventNamespace: string;
+  };
+  session: { sessionId?: string; userId?: string };
+  userAgent: string;
+  activeFilters: UwtInspectorFilterState; // recorded, not applied
+  count: { captured: number; droppedOldest: number };
+  events: UwtTelemetryObservedEvent[]; // oldest first
+}
+```
+
+Version 1, from before the timeline, exported one of three sections, so its
+`section` was never `'all'`.
+
+Field filters use the operators `contains` (the default), `equals`,
+`not-contains`, `exists` and `missing`, all case-insensitive; several filters
+combine with AND. A path such as `steps[].name` matches any item of a list.
+
+#### Reading events from code
+
+The popup is built on `UwtTelemetryMonitor`, from the main entry point, which
+anyone can observe — a test, or your own overlay:
+
+```ts
+inject(UwtTelemetryMonitor)
+  .events$.pipe(filter((e) => e.kind === 'scenario'))
+  .subscribe((e) => console.table(e.payload));
+```
+
+Each event is a deep copy of what was sent, so observers can't change what
+the app sent. Every observer gets the same copy, so treat it as read-only:
+the Event Inspector shows, and exports, what another observer changes.
+While nothing subscribes, it costs one check per event.
 
 ### Testing
 
@@ -2282,6 +2721,13 @@ bootstrapApplication(FragmentRoot, {
 | Channel name     | **Must match.** The default (`'ngx-ui-watchtower'`) needs no argument; if the shell passes a custom name, pass the same — `provideUwtTelemetrySink('broadcast', { channelName })` |
 | `application`    | **Should differ** per fragment. The forwarding sink stamps its realm's `application`, `environment` and `appVersion` onto every event, so you can tell fragments apart            |
 
+**An Angular fragment served as a Web Fragment** must load its files by
+absolute URL. Its scripts run in the hidden iframe, whose location is the
+host page's, so a relative `main.js` in its `index.html` resolves against the
+shell's address — and loads the shell's own bundle. Build it with `deployUrl`
+(and `baseHref`) set to the prefix the gateway routes to it, such as
+`/_fragment/cart/`. The UI Watchtower Lab's fragment is built this way.
+
 A forwarded **error** has no metadata to carry that origin in —
 `recordError` takes none — so the RUM sink folds a differing origin into the
 error's name instead (`[cart] TypeError`).
@@ -2292,7 +2738,7 @@ error's name instead (`[cart] TypeError`).
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `provideUwtTelemetryRumSink()`       | Builds a second AWS client — one visitor becomes two sessions. Listed next to `'broadcast'`, it is a second destination, so bootstrap fails                                                 |
 | `UWT_RUM_CREDENTIALS_PROVIDER`       | Nothing in a fragment needs AWS credentials                                                                                                                                                 |
-| `UWT_LOG_API_PROVIDER`               | `'broadcast'` mode already binds it to the forwarding provider. One bound after it wins, and the fragment ships its own logs — the shell never sees them                                    |
+| `UWT_LOG_API_PROVIDER`               | `'broadcast'` mode already binds it to the forwarding provider. One bound after it wins, and the fragment ships its own logs — the shell, and its Event Inspector, never see them           |
 | `provideUwtTelemetryBroadcastHost()` | A host receives its own realm's messages too, so beside the forwarding sink it would forward them again, forever. It detects this, warns (`... cannot also host it ...`) and stays inactive |
 
 #### A realm that both forwards and hosts
@@ -2372,7 +2818,16 @@ never injects `UwtLoggerService` sends none in the first place.
 With `mirrorErrorsToRum`, each error-level log line leaves a fragment as two
 messages — the record for the log provider, then its mirrored error for the
 sink — with no id in common. Each destination still receives it once: the
-log backend gets the record, RUM gets the error.
+log backend gets the record, RUM gets the error. The host links them for its
+monitor anyway, so the shell's Event Inspector shows the mirror against
+its record as the fragment's own does: an `error` arriving straight after an
+error-level record from the same realm, with the name and message the logger
+mirrors for it, gets that record's sequence as `relatedSequence`. Both are
+posted in the same task, so nothing of that fragment's can arrive between
+them. A mirror that doesn't match exactly is shown unlinked. On the shared
+channel with two tabs open, though, the leading tab's host hears both tabs'
+fragments, whose messages can interleave: a mirror can then link to the
+other tab's record with the same name and message.
 
 ### A fragment that also deploys standalone
 
@@ -2418,7 +2873,7 @@ buffering events during a probe window and guessing when to give up — and
 losing that race to a slow-booting shell produces the two sessions this
 arrangement exists to prevent.
 
-### Continuing a shell journey
+### Continuing a shell's scenario
 
 A `UwtScenario` is a class instance and cannot cross a realm, but its id is
 just a string. Send it over whatever channel already carries your app state:

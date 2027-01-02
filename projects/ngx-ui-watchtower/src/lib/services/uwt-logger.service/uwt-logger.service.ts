@@ -14,6 +14,7 @@ import {
 } from '../../config/uwt-telemetry-common.config/uwt-telemetry-common.config';
 import { UWT_LOG_CONFIG } from '../../config/uwt-log.config/uwt-log.config';
 import { UWT_LOG_API_PROVIDER } from '../../providers/uwt-log-api.provider/uwt-log-api.provider';
+import { UwtTelemetryMonitor } from '../uwt-telemetry-monitor.service/uwt-telemetry-monitor.service';
 import {
   uwtBrowserDocument,
   uwtDevModeReporter
@@ -68,7 +69,8 @@ export class UwtLoggerService implements OnDestroy {
     logApi: inject(UWT_LOG_API_PROVIDER),
     document: uwtBrowserDocument(),
     enabled: uwtTelemetryEnabled(),
-    report: uwtDevModeReporter
+    report: uwtDevModeReporter,
+    monitor: inject(UwtTelemetryMonitor)
   });
 
   /** @inheritdoc */
@@ -78,12 +80,12 @@ export class UwtLoggerService implements OnDestroy {
 
   /**
    * Reads records back from the application's log backend. Useful for
-   * pulling one journey together — every line written during a scenario
+   * pulling one scenario together — every line written during a scenario
    * shares its id as the correlation id:
    *
    * @example
    * ```typescript
-   * class JourneyService {
+   * class DiagnosticsService {
    *   private readonly loggerService = inject(UwtLoggerService);
    *
    *   linesOf(scenario: UwtScenario): Promise<UwtLogRecord[]> {

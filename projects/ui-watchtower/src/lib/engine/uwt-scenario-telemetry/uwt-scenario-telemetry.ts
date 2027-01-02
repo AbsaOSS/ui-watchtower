@@ -7,6 +7,7 @@ import {
 } from '../../models/uwt-scenario.models/uwt-scenario.models';
 import { UwtScenario } from '../../scenario/uwt-scenario/uwt-scenario';
 import { UwtTelemetrySink } from '../../sinks/uwt-telemetry/uwt-telemetry-abstract.sink/uwt-telemetry-abstract.sink';
+import { UwtTelemetryMonitor } from '../uwt-telemetry-monitor/uwt-telemetry-monitor';
 import {
   UwtRedactConfig,
   uwtRedactConfigFor
@@ -27,7 +28,7 @@ import {
 /**
  * How many scenarios may be in flight before a warning suggests a leak.
  *
- * Concurrent scenarios are legitimate — several journeys, tabs or panels
+ * Concurrent scenarios are legitimate — several tasks, tabs or panels
  * can run at once — so this is a smell threshold, not a limit: nothing is
  * dropped or rejected when it is crossed. Set well above any plausible
  * real concurrency, so crossing it might mean scenarios with `timeoutMs: 0` or
@@ -71,14 +72,16 @@ export interface UwtScenarioTelemetryOptions {
   runOutside?: <T>(callback: () => T) => T;
   /** Receives what is handled silently; see {@link UwtReporter}. */
   report?: UwtReporter;
+  /** Told about every scenario and step event once it is handed over. */
+  monitor?: UwtTelemetryMonitor;
 }
 
 /**
- * Creates and tracks scenarios — user journeys whose health telemetry
+ * Creates and tracks scenarios — tasks users do, whose health telemetry
  * measures.
  *
  * Each {@link start} call returns an independent {@link UwtScenario}; there is
- * no "current" scenario, so overlapping journeys are tracked separately.
+ * no "current" scenario, so overlapping scenarios are tracked separately.
  * Scenarios still in flight when the page unloads are settled as
  * `abandoned` (`page-hidden`), and so are those still running when this is
  * disposed (`disposed`).
@@ -105,6 +108,7 @@ export class UwtScenarioTelemetry {
   private readonly enabled: boolean;
   private readonly runOutside?: <T>(callback: () => T) => T;
   private readonly report?: UwtReporter;
+  private readonly monitor?: UwtTelemetryMonitor;
 
   private readonly active = new Map<string, UwtScenario>();
   private readonly listeners = new Set<(record: UwtScenarioRecord) => void>();
@@ -120,6 +124,7 @@ export class UwtScenarioTelemetry {
       options.enabled !== false && options.config.enabled !== false;
     this.runOutside = options.runOutside;
     this.report = options.report;
+    this.monitor = options.monitor;
     // Page listeners: only while telemetry is on.
     this.stopListening = this.enabled
       ? uwtListenToPage(
@@ -160,6 +165,7 @@ export class UwtScenarioTelemetry {
       sink: this.sink,
       runOutside: this.runOutside,
       report: this.report,
+      monitor: this.monitor,
       onSettled: (scenarioId, record) => {
         this.active.delete(scenarioId);
         this.notify(record);
@@ -243,7 +249,7 @@ export class UwtScenarioTelemetry {
    * Calls `listener` with every scenario record as it settles.
    *
    * Useful for reacting to outcomes without wrapping every call site — a
-   * debug overlay, a retry prompt, a test harness asserting on journeys.
+   * debug overlay, a retry prompt, a test harness asserting on scenarios.
    * Listeners share one copy of each record, so none of them can change
    * what the sink receives; a throwing listener affects no other.
    *
